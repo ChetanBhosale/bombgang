@@ -1,0 +1,18 @@
+[Unit]
+Description=BombGang room codes and signaling
+After=network-online.target
+
+[Service]
+User=bombgang
+WorkingDirectory=/opt/bombgang/server
+EnvironmentFile=/etc/bombgang/server.env
+ExecStart=/usr/local/bin/node src/index.js
+Restart=always
+RestartSec=2
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+
+[Install]
+WantedBy=multi-user.target

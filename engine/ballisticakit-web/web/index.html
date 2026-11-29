@@ -1,0 +1,683 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>BombGang</title>
+<script src="peerjs.min.js"></script>
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  html, body { width: 100%; height: 100%; overflow: hidden; background: #000; }
+
+  #loading-overlay {
+    position: fixed; inset: 0; z-index: 100;
+    display: flex; flex-direction: column;
+    align-items: center; justify-content: center;
+    background: #1a1a2e;
+    transition: opacity 0.6s ease;
+  }
+  #loading-overlay.hidden { opacity: 0; pointer-events: none; }
+
+  #bomb-spinner { width: 96px; height: 96px; }
+
+  #progress-wrap {
+    margin-top: 24px; width: 200px; height: 4px;
+    background: rgba(255,255,255,0.08); border-radius: 2px; overflow: hidden;
+  }
+  #progress-bar {
+    height: 100%; width: 0%;
+    background: rgba(255,255,255,0.35); border-radius: 2px;
+    transition: width 0.3s ease;
+  }
+
+  #status {
+    margin-top: 12px;
+    font: 12px/1 -apple-system, sans-serif;
+    color: rgba(255,255,255,0.25); letter-spacing: 0.5px;
+  }
+
+  #room-bar {
+    position: fixed; bottom: 10px; left: 50%; transform: translateX(-50%);
+    z-index: 50; display: flex; gap: 14px; align-items: center;
+    padding: 6px 8px 6px 16px; border-radius: 20px;
+    background: rgba(20, 16, 40, 0.75); color: #fff;
+    font: 14px/1 -apple-system, system-ui, sans-serif;
+  }
+  #room-bar.hidden { display: none; }
+  #room-bar b { letter-spacing: 2px; font-size: 16px; }
+  #room-count { opacity: 0.7; }
+  #room-copy {
+    border: 0; border-radius: 14px; padding: 7px 12px; cursor: pointer;
+    background: #3fae5a; color: #fff; font: inherit; font-weight: 600;
+  }
+  canvas.emscripten {
+    display: block; width: 100%; height: 100%;
+    background: #000; border: 0; outline: 0;
+  }
+
+</style>
+</head>
+<body>
+
+<div id="loading-overlay">
+  <img id="bomb-spinner" src="spinner0_preview.png" alt="">
+  <div id="progress-wrap"><div id="progress-bar"></div></div>
+  <div id="status">Loading...</div>
+</div>
+
+<div id="room-bar" class="hidden">
+  <span>Room <b id="room-code"></b></span>
+  <span id="room-count"></span>
+  <button id="room-copy" onclick="bgCopyInvite()">Copy invite link</button>
+</div>
+<canvas class="emscripten" id="canvas" oncontextmenu="event.preventDefault()" tabindex="-1"></canvas>
+
+
+<script>
+var _spinnerInterval = (function() {
+  var img = document.getElementById('bomb-spinner');
+  var frames = [];
+  for (var i = 0; i < 12; i++) frames.push('spinner' + i + '_preview.png');
+  frames.forEach(function(s) { var p = new Image(); p.src = s; });
+  var idx = 0;
+  return setInterval(function() { idx = (idx + 1) % 12; img.src = frames[idx]; }, 80);
+})();
+
+var progressBar = document.getElementById('progress-bar');
+var statusEl = document.getElementById('status');
+var overlay = document.getElementById('loading-overlay');
+var canvasEl = document.getElementById('canvas');
+
+canvasEl.addEventListener('webglcontextlost', function(e) {
+  alert('WebGL context lost. Reload the page.'); e.preventDefault();
+}, false);
+
+var PARTS = ['BallisticaKit.data'];
+var TOTAL_SIZE = 174122348;
+
+async function loadDataParts() {
+  var chunks = [], loaded = 0;
+  for (var i = 0; i < PARTS.length; i++) {
+    statusEl.textContent = 'Downloading (' + (i + 1) + '/' + PARTS.length + ')...';
+    var resp = await fetch(PARTS[i]);
+    var reader = resp.body.getReader();
+    var pc = [];
+    while (true) {
+      var r = await reader.read();
+      if (r.done) break;
+      pc.push(r.value);
+      loaded += r.value.length;
+      progressBar.style.width = (loaded / TOTAL_SIZE * 85).toFixed(0) + '%';
+    }
+    var sz = pc.reduce(function(a, c) { return a + c.length; }, 0);
+    var buf = new Uint8Array(sz);
+    var off = 0;
+    for (var c of pc) { buf.set(c, off); off += c.length; }
+    chunks.push(buf);
+  }
+  var full = new Uint8Array(loaded);
+  var o = 0;
+  for (var ch of chunks) { full.set(ch, o); o += ch.length; }
+  return full.buffer;
+}
+
+async function startGame() {
+  var dataBuffer = await loadDataParts();
+  statusEl.textContent = 'Starting engine...';
+  progressBar.style.width = '90%';
+
+  window.Module = {
+    canvas: canvasEl,
+    locateFile: function(path) { return path; },
+    getPreloadedPackage: function(name, size) {
+      return dataBuffer;
+    },
+    print: function(text) {
+      if (text.indexOf('chaos') === -1 && text.indexOf('trailing_dist') === -1)
+        console.log(text);
+    },
+    printErr: function(text) {
+      if (text.indexOf('chaos') === -1 && text.indexOf('trailing_dist') === -1
+          && text.indexOf('preloading') === -1 && text.indexOf('ConvertToUncompressed') === -1
+          && text.indexOf('loading texture') === -1 && text.indexOf('allocating mesh') === -1)
+        console.warn(text);
+    },
+    onRuntimeInitialized: function() {
+      progressBar.style.width = '100%';
+      statusEl.textContent = '';
+      clearInterval(_spinnerInterval);
+      setTimeout(function() { overlay.classList.add('hidden'); }, 300);
+      // Start web gamepad host after a short delay.
+      setTimeout(function() {
+        if (window._startGamepadHost) window._startGamepadHost();
+      }, 2000);
+      // Prevent screen sleep via Wake Lock API.
+      if (navigator.wakeLock) {
+        navigator.wakeLock.request('screen').catch(function() {});
+        document.addEventListener('visibilitychange', function() {
+          if (!document.hidden && navigator.wakeLock) {
+            navigator.wakeLock.request('screen').catch(function() {});
+          }
+        });
+      }
+    }
+  };
+
+  canvasEl.width = window.innerWidth;
+  canvasEl.height = window.innerHeight;
+  window.addEventListener('resize', function() {
+    canvasEl.width = window.innerWidth;
+    canvasEl.height = window.innerHeight;
+  });
+  window.addEventListener('beforeunload', function() {
+    if (typeof FS !== 'undefined') FS.syncfs(false, function() {});
+  });
+  // Keep the game running in a hidden tab so a host never freezes the room.
+  var bgWorker = null;
+  function setBackground(on) {
+    if (typeof Module === 'undefined' || !Module._web_set_background) return;
+    if (on && !bgWorker) {
+      var src = 'setInterval(function(){postMessage(0)},16)';
+      bgWorker = new Worker(URL.createObjectURL(new Blob([src], { type: 'text/javascript' })));
+      bgWorker.onmessage = function() { Module._web_tick(); };
+      Module._web_set_background(1);
+    } else if (!on && bgWorker) {
+      bgWorker.terminate();
+      bgWorker = null;
+      Module._web_set_background(0);
+    }
+  }
+  window._bgSetBackground = setBackground;
+  document.addEventListener('visibilitychange', function() {
+    setBackground(document.hidden);
+  });
+  document.addEventListener('visibilitychange', function() {
+    if (document.hidden && typeof FS !== 'undefined') FS.syncfs(false, function() {});
+  });
+
+  var script = document.createElement('script');
+  script.src = 'BallisticaKit.js';
+  document.body.appendChild(script);
+}
+
+startGame();
+
+// =====================================================
+// BombGang server (room codes + signaling) and ICE config.
+// Same origin in production; 127.0.0.1:9000 when served locally;
+// ?server=http://host:port overrides.
+// =====================================================
+(function() {
+  var q = new URLSearchParams(location.search).get('server');
+  var local = /^(localhost|127\.0\.0\.1)$/.test(location.hostname);
+  var base = q || (local ? 'http://127.0.0.1:9000' : location.origin);
+  var u = new URL(base);
+  window.BG_API = base.replace(/\/$/, '') + '/api';
+  window._iceConfig = {
+    host: u.hostname,
+    port: parseInt(u.port || (u.protocol === 'https:' ? '443' : '80'), 10),
+    path: '/peerjs',
+    secure: u.protocol === 'https:',
+    config: { iceServers: [{ urls: 'stun:stun.l.google.com:19302' }] }
+  };
+  // TURN relay credentials expire; fetch fresh ones on every page load.
+  fetch(window.BG_API + '/ice').then(function(r) { return r.json(); })
+    .then(function(list) { if (list && list.length) window._iceConfig.config.iceServers = list; })
+    .then(function() {
+      // ?relay=1 sends all traffic through TURN (network testing).
+      if (new URLSearchParams(location.search).get('relay') === '1') {
+        window._iceConfig.config.iceTransportPolicy = 'relay';
+      }
+    })
+    .catch(function() {});
+})();
+
+// =====================================================
+// Web Gamepad Host (PeerJS)
+// =====================================================
+(function() {
+  var BUTTON_MAP = { jump: 0, punch: 1, bomb: 2, throw: 3, start: 5 };
+  var MENU_MAP = { start: 5, leave: 5 };
+  var clients = {}; // peerId -> { conn, slot, name }
+
+  function initPeerHost() {
+    var peerScript = document.createElement('script');
+    peerScript.src = 'https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js';
+    peerScript.onload = function() {
+      // Generate short random ID (8 chars) to keep QR code small.
+      var shortId = 'bs' + Math.random().toString(36).substr(2, 6);
+      var peer = new Peer(shortId, window._iceConfig);
+      peer.on('open', function(id) {
+        // Build short gamepad URL for compact QR code.
+        var base = window.location.href.replace(/\/[^\/]*$/, '/');
+        var url = base + 'g/?id=' + id;
+        console.log('[gamepad] QR URL:', url);
+        Module.ccall('web_set_qr_url', null, ['string'], [url]);
+      });
+
+      peer.on('connection', function(conn) {
+        console.log('[gamepad] New connection from:', conn.peer);
+
+        conn.on('open', function() {
+          // Ask C++ to create a joystick for this client.
+          var name = conn.metadata && conn.metadata.name ? conn.metadata.name : ('Player ' + (Object.keys(clients).length + 1));
+          var slot = Module.ccall('web_gamepad_connect', 'number', ['string'], [name]);
+          if (slot < 0) {
+            console.warn('[gamepad] No free slots');
+            conn.close();
+            return;
+          }
+          clients[conn.peer] = { conn: conn, slot: slot, name: name };
+          console.log('[gamepad] Player "' + name + '" connected to slot', slot);
+        });
+
+        conn.on('data', function(msg) {
+          var c = clients[conn.peer];
+          if (!c) return;
+
+          if (msg.type === 'dpad') {
+            Module.ccall('web_gamepad_axis', null, ['number','number','number'], [c.slot, 0, msg.x]);
+            Module.ccall('web_gamepad_axis', null, ['number','number','number'], [c.slot, 1, msg.y]);
+          } else if (msg.type === 'button') {
+            var btn = BUTTON_MAP[msg.button];
+            if (btn !== undefined) {
+              Module.ccall('web_gamepad_button', null, ['number','number','number'], [c.slot, btn, msg.state === 'down' ? 1 : 0]);
+            }
+          } else if (msg.type === 'menu') {
+            var mbtn = MENU_MAP[msg.button];
+            if (mbtn !== undefined) {
+              Module.ccall('web_gamepad_button', null, ['number','number','number'], [c.slot, mbtn, msg.state === 'down' ? 1 : 0]);
+            }
+          }
+        });
+
+        conn.on('close', function() {
+          var c = clients[conn.peer];
+          if (c) {
+            Module.ccall('web_gamepad_disconnect', null, ['number'], [c.slot]);
+            delete clients[conn.peer];
+            }
+        });
+
+        conn.on('error', function() {
+          var c = clients[conn.peer];
+          if (c) {
+            Module.ccall('web_gamepad_disconnect', null, ['number'], [c.slot]);
+            delete clients[conn.peer];
+            }
+        });
+      });
+
+      peer.on('error', function(err) {
+        console.warn('[gamepad] PeerJS error:', err);
+      });
+    };
+    document.head.appendChild(peerScript);
+  }
+
+  // Start PeerJS host after engine runtime is ready.
+  // We hook into the onRuntimeInitialized that's set in startGame() above.
+  window._startGamepadHost = initPeerHost;
+})();
+
+// =====================================================
+// Hardware Gamepad Support (Browser Gamepad API)
+// =====================================================
+(function() {
+  var pads = {};  // gamepad index -> { slot, prevButtons, prevAxes }
+
+  window.addEventListener('gamepadconnected', function(e) {
+    if (!window.Module || !Module.ccall) return;
+    var gp = e.gamepad;
+    var name = gp.id.substring(0, 30) || ('Gamepad ' + gp.index);
+    var slot = Module.ccall('web_gamepad_connect', 'number', ['string'], [name]);
+    if (slot < 0) return;
+    pads[gp.index] = {
+      slot: slot,
+      prevButtons: new Array(gp.buttons.length).fill(0),
+      prevAxes: new Array(gp.axes.length).fill(0),
+    };
+    console.log('[gamepad] Hardware connected:', name, 'slot', slot);
+  });
+
+  window.addEventListener('gamepaddisconnected', function(e) {
+    var p = pads[e.gamepad.index];
+    if (!p) return;
+    Module.ccall('web_gamepad_disconnect', null, ['number'], [p.slot]);
+    delete pads[e.gamepad.index];
+    console.log('[gamepad] Hardware disconnected:', e.gamepad.id);
+  });
+
+  // Standard Gamepad button mapping -> engine button index.
+  // https://w3c.github.io/gamepad/#remapping
+  var BTN_MAP = {
+    0: 0,   // A/Cross -> Jump
+    1: 2,   // B/Circle -> Bomb
+    2: 1,   // X/Square -> Punch
+    3: 3,   // Y/Triangle -> Throw
+    8: 5,   // Back/Select -> Menu
+    9: 5,   // Start -> Menu
+    4: 64,  // LB -> Run
+    5: 64,  // RB -> Run
+  };
+
+  function pollGamepads() {
+    var gamepads = navigator.getGamepads ? navigator.getGamepads() : [];
+    for (var i = 0; i < gamepads.length; i++) {
+      var gp = gamepads[i];
+      if (!gp) continue;
+      var p = pads[gp.index];
+      if (!p) continue;
+
+      // Buttons.
+      for (var b = 0; b < gp.buttons.length; b++) {
+        var pressed = gp.buttons[b].pressed ? 1 : 0;
+        if (pressed !== p.prevButtons[b]) {
+          p.prevButtons[b] = pressed;
+          var mapped = BTN_MAP[b];
+          if (mapped !== undefined) {
+            Module.ccall('web_gamepad_button', null,
+              ['number','number','number'], [p.slot, mapped, pressed]);
+          }
+        }
+      }
+
+      // Axes (0=LStickX, 1=LStickY, typically).
+      for (var a = 0; a < Math.min(gp.axes.length, 2); a++) {
+        var val = gp.axes[a];
+        // Apply small deadzone.
+        if (Math.abs(val) < 0.08) val = 0;
+        if (Math.abs(val - p.prevAxes[a]) > 0.01) {
+          p.prevAxes[a] = val;
+          Module.ccall('web_gamepad_axis', null,
+            ['number','number','number'], [p.slot, a, val]);
+        }
+      }
+    }
+    requestAnimationFrame(pollGamepads);
+  }
+
+  // Start polling once engine is ready.
+  // Phone-as-controller is off; only USB/Bluetooth gamepads are polled.
+  window._startGamepadHost = function() {
+    requestAnimationFrame(pollGamepads);
+  };
+})();
+
+// =====================================================
+// P2P Network Bridge (WebRTC via PeerJS)
+// =====================================================
+(function() {
+  // Client side: one connection to the host, seen by the engine as port 43210.
+  // Host side: one connection per joined player, each on its own port.
+  var HOST_PORT = 43210;
+  var gameConn = null;
+  var hostPeer = null;
+  var hostConns = {};
+  var portByPeer = {};
+  var nextPort = 50000;
+
+  function feedPacket(data, port) {
+    if (!(data instanceof ArrayBuffer)) return;
+    var arr = new Uint8Array(data);
+    Module.ccall('web_net_incoming', null, ['array', 'number', 'number'],
+                 [arr, arr.length, port]);
+  }
+
+  // Called from EM_ASM with a Uint8Array copy of the packet and the
+  // destination port the engine chose.
+  window._wsNetSend = function(data, port) {
+    var c = hostPeer ? hostConns[port] : gameConn;
+    if (!c || !c.open) return;
+    c.send(data.buffer);
+  };
+
+  window.p2pPlayerCount = function() {
+    return Object.keys(hostConns).length;
+  };
+
+  // Host: accept up to 7 joining browsers.
+  window.startP2PHost = function(callback, wantedId) {
+    if (hostPeer) { hostPeer.destroy(); hostPeer = null; }
+    hostConns = {}; portByPeer = {};
+
+    var id = wantedId || ('bg' + Math.random().toString(36).substr(2, 8));
+    console.log('[p2p] Creating host peer:', id);
+    hostPeer = new Peer(id, window._iceConfig);
+
+    hostPeer.on('open', function(peerId) {
+      console.log('[p2p] Signaling ready, hosting as', peerId);
+      if (callback) callback(peerId);
+    });
+    hostPeer.on('disconnected', function() {
+      console.warn('[p2p] Host lost signaling server');
+      if (hostPeer && !hostPeer.destroyed) hostPeer.reconnect();
+    });
+
+    hostPeer.on('connection', function(conn) {
+      if (Object.keys(hostConns).length >= (window._bgMaxJoiners || 7)) {
+        console.warn('[p2p] Room full, refusing', conn.peer);
+        conn.on('open', function() { conn.close(); });
+        return;
+      }
+      var port = portByPeer[conn.peer] || (portByPeer[conn.peer] = nextPort++);
+      console.log('[p2p] Incoming connection from', conn.peer, 'port', port);
+      conn.on('open', function() {
+        console.log('[p2p] DataChannel open with', conn.peer);
+        hostConns[port] = conn;
+      });
+      conn.on('data', function(data) { feedPacket(data, port); });
+      conn.on('close', function() {
+        console.log('[p2p] DataChannel closed', conn.peer);
+        if (hostConns[port] === conn) delete hostConns[port];
+      });
+      conn.on('error', function(err) {
+        console.warn('[p2p] DataChannel error:', err.type || err);
+      });
+    });
+
+    hostPeer.on('error', function(err) {
+      console.warn('[p2p] Host error:', err.type, err.message || '');
+    });
+  };
+
+  // Client: connect to a host by invite code.
+  window.joinP2P = function(code, callback) {
+    if (gameConn) { gameConn.close(); gameConn = null; }
+
+    console.log('[p2p] Creating client peer');
+    var peer = new Peer(window._iceConfig);
+    peer.on('open', function(myId) {
+      console.log('[p2p] Signaling ready as', myId, '→ joining', code);
+      var conn = peer.connect(code, { reliable: true, serialization: 'binary' });
+
+      conn.on('open', function() {
+        console.log('[p2p] DataChannel open');
+        gameConn = conn;
+        if (callback) callback(true);
+      });
+      conn.on('data', function(data) { feedPacket(data, HOST_PORT); });
+      conn.on('close', function() {
+        console.log('[p2p] DataChannel closed');
+        gameConn = null;
+      });
+      conn.on('error', function(err) {
+        console.warn('[p2p] DataChannel error:', err.type || err);
+        if (callback) { callback(false); callback = null; }
+      });
+
+      // Log ICE negotiation progress via event listener.
+      var iceLogged = {};
+      var iceCheck = setInterval(function() {
+        var pc = conn.peerConnection;
+        if (!pc) return;
+        clearInterval(iceCheck);
+        pc.oniceconnectionstatechange = function() {
+          var s = pc.iceConnectionState;
+          if (!iceLogged[s]) {
+            iceLogged[s] = true;
+            console.log('[p2p] ICE:', s);
+            if (s === 'failed') {
+              console.warn('[p2p] NAT traversal failed — need TURN server');
+              if (callback) { callback(false); callback = null; }
+            }
+          }
+        };
+        pc.onicegatheringstatechange = function() {
+          console.log('[p2p] ICE gathering:', pc.iceGatheringState);
+        };
+        console.log('[p2p] ICE negotiation started');
+      }, 100);
+    });
+    peer.on('disconnected', function() {
+      console.warn('[p2p] Client lost signaling server');
+    });
+    peer.on('error', function(err) {
+      console.warn('[p2p] Peer error:', err.type, err.message || '');
+      if (callback) { callback(false, err.type); callback = null; }
+    });
+  };
+
+  window.disconnectP2P = function() {
+    if (gameConn) { gameConn.close(); gameConn = null; }
+    if (hostPeer) { hostPeer.destroy(); hostPeer = null; }
+    hostConns = {}; portByPeer = {};
+  };
+
+  // ---- Rooms: create, join, Join Global, heartbeat, room bar ----
+  var room = null;  // { code, host, max }
+  var beatTimer = null;
+
+  function api(method, path, body) {
+    return fetch(window.BG_API + path, {
+      method: method,
+      headers: body ? { 'Content-Type': 'application/json' } : undefined,
+      body: body ? JSON.stringify(body) : undefined
+    }).then(function(r) {
+      if (r.status === 204) return null;
+      return r.json().then(function(j) { return { status: r.status, body: j }; });
+    });
+  }
+
+  function setResult(v) { window._bgJoinResult = v; }
+
+  function showBar() {
+    var bar = document.getElementById('room-bar');
+    if (!room) { bar.classList.add('hidden'); return; }
+    var n = room.host ? (window.p2pPlayerCount() + 1) : null;
+    document.getElementById('room-code').textContent = room.code;
+    document.getElementById('room-count').textContent =
+      n ? (n + '/' + room.max + ' players') : '';
+    bar.classList.remove('hidden');
+  }
+
+  function inviteLink() {
+    return location.origin + location.pathname + '?room=' + room.code;
+  }
+
+  window.bgCopyInvite = function() {
+    if (!room) return;
+    var link = inviteLink();
+    var btn = document.getElementById('room-copy');
+    var done = function() {
+      btn.textContent = 'Copied!';
+      setTimeout(function() { btn.textContent = 'Copy invite link'; }, 1500);
+    };
+    if (navigator.clipboard) navigator.clipboard.writeText(link).then(done, function() { prompt('Invite link:', link); });
+    else prompt('Invite link:', link);
+  };
+
+  window.bgCreateRoom = function(info) {
+    window.bgLeaveRoom();
+    api('POST', '/rooms', info).then(function(r) {
+      if (!r || r.status !== 200) throw new Error('create failed');
+      room = { code: r.body.code, host: true, max: r.body.max };
+      window._bgMaxJoiners = room.max - 1;
+      window.startP2PHost(function() { showBar(); }, 'bombgang-' + room.code);
+      beatTimer = setInterval(function() {
+        if (!room) return;
+        api('POST', '/rooms/' + room.code + '/beat', { players: window.p2pPlayerCount() + 1 })
+          .catch(function() {});
+        showBar();
+      }, 5000);
+    }).catch(function(e) {
+      console.warn('[rooms] create failed', e);
+      window._bgNotice = 'Could not create the room. Check your internet.';
+    });
+  };
+
+  window.bgJoinRoom = function(code) {
+    window.bgLeaveRoom();
+    api('GET', '/rooms/' + encodeURIComponent(code)).then(function(r) {
+      if (!r || r.status === 404) return setResult('not-found');
+      if (r.body.full) return setResult('full');
+      window.joinP2P('bombgang-' + r.body.code, function(ok, why) {
+        if (ok) {
+          room = { code: r.body.code, host: false, max: r.body.max };
+          showBar();
+          setResult('ok');
+        } else {
+          setResult(why === 'peer-unavailable' ? 'not-found' : 'network');
+        }
+      });
+    }).catch(function() { setResult('network'); });
+  };
+
+  window.bgJoinGlobal = function() {
+    window.bgLeaveRoom();
+    api('GET', '/rooms/pick').then(function(r) {
+      if (!r || !r.body) return setResult('create');
+      window.joinP2P('bombgang-' + r.body.code, function(ok) {
+        if (ok) {
+          room = { code: r.body.code, host: false, max: r.body.max };
+          showBar();
+          setResult('ok');
+        } else {
+          setResult('create');
+        }
+      });
+    }).catch(function() { setResult('network'); });
+  };
+
+  window.bgLeaveRoom = function() {
+    if (beatTimer) { clearInterval(beatTimer); beatTimer = null; }
+    if (room && room.host) api('DELETE', '/rooms/' + room.code).catch(function() {});
+    room = null;
+    window.disconnectP2P();
+    showBar();
+  };
+
+  window.addEventListener('pagehide', function() {
+    if (room && room.host && navigator.sendBeacon) {
+      fetch(window.BG_API + '/rooms/' + room.code, { method: 'DELETE', keepalive: true }).catch(function() {});
+    }
+  });
+
+  // ?room=CODE opens that room once the menu is up.
+  var params = new URLSearchParams(window.location.search);
+  var urlRoom = params.get('room');
+  if (urlRoom) window._bgRoomFromUrl = urlRoom.trim().toUpperCase();
+
+  // Paste into the focused game text box. The game ignores text while Cmd or
+  // Ctrl is held, so it is sent once the modifier comes up.
+  var pendingPaste = null;
+  function flushPaste() {
+    if (pendingPaste === null || typeof Module === 'undefined' || !Module.ccall) return;
+    var t = pendingPaste.replace(/\s+/g, ' ').trim();
+    pendingPaste = null;
+    if (t) Module.ccall('web_text_input', null, ['string'], [t]);
+  }
+  document.addEventListener('paste', function(ev) {
+    var t = (ev.clipboardData || window.clipboardData).getData('text') || '';
+    var m = t.match(/[?&]room=([A-Za-z0-9]+)/);
+    pendingPaste = m ? m[1] : t;
+    ev.preventDefault();
+    setTimeout(flushPaste, 1500);
+  });
+  document.addEventListener('keyup', function(ev) {
+    if (!ev.metaKey && !ev.ctrlKey) setTimeout(flushPaste, 0);
+  });
+})();
+</script>
+</body>
+</html>

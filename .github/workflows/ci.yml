@@ -1,0 +1,122 @@
+name: CI/CD
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  server:
+    name: Server tests
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: server/package-lock.json
+      - run: npm ci
+        working-directory: server
+      - run: npm test
+        working-directory: server
+
+  web:
+    name: Build web client
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - name: Install build tools
+        run: sudo apt-get update -q && sudo apt-get install -y -q ninja-build cmake rsync
+
+      - name: Cache emsdk
+        uses: actions/cache@v4
+        with:
+          path: emsdk
+          key: emsdk-4.0.10-${{ runner.os }}
+      - name: Install emsdk 4.0.10
+        run: |
+          [ -d emsdk/.git ] || git clone -q https://github.com/emscripten-core/emsdk.git emsdk
+          cd emsdk && ./emsdk install 4.0.10 >/dev/null && ./emsdk activate 4.0.10 >/dev/null
+
+      - name: Cache CPython for WASM
+        uses: actions/cache@v4
+        with:
+          path: engine/ballisticakit-web/deps/cpython-3.13
+          key: cpython-wasm-${{ runner.os }}-${{ hashFiles('engine/ballisticakit-web/ci/build_cpython.sh') }}
+      - name: Build CPython for WASM
+        run: engine/ballisticakit-web/ci/build_cpython.sh
+
+      - name: Cache game assets
+        uses: actions/cache@v4
+        with:
+          path: |
+            engine/build/assets
+            engine/.cache
+          key: assets-${{ runner.os }}-${{ hashFiles('engine/src/assets/**', 'engine/config/**') }}
+          restore-keys: assets-${{ runner.os }}-
+      - name: Build game assets
+        working-directory: engine
+        run: make assets-cmake
+
+      - name: Cache web objects
+        uses: actions/cache@v4
+        with:
+          path: engine/ballisticakit-web/build
+          key: webobj-${{ runner.os }}-${{ github.sha }}
+          restore-keys: webobj-${{ runner.os }}-
+      - name: Build web client
+        run: engine/ballisticakit-web/build.sh
+
+      - name: Upload game files
+        uses: actions/upload-artifact@v4
+        with:
+          name: web-build
+          retention-days: 7
+          path: |
+            engine/ballisticakit-web/build/index.html
+            engine/ballisticakit-web/build/BallisticaKit.js
+            engine/ballisticakit-web/build/BallisticaKit.wasm
+            engine/ballisticakit-web/build/BallisticaKit.data
+            engine/ballisticakit-web/build/peerjs.min.js
+            engine/ballisticakit-web/build/spinner*_preview.png
+
+  deploy:
+    name: Deploy to Oracle VM
+    needs: [server, web]
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    environment: production
+    concurrency:
+      group: deploy-production
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: web-build
+          path: engine/ballisticakit-web/build
+      - name: SSH key
+        run: |
+          mkdir -p ~/.ssh
+          echo "${{ secrets.DEPLOY_SSH_KEY }}" > ~/.ssh/deploy_key
+          chmod 600 ~/.ssh/deploy_key
+          echo "${{ secrets.DEPLOY_KNOWN_HOSTS }}" > ~/.ssh/known_hosts
+      - name: Deploy
+        env:
+          VM: ${{ secrets.DEPLOY_HOST }}
+          KEY: /home/runner/.ssh/deploy_key
+        run: deploy/deploy.sh
+      - name: Smoke check
+        run: |
+          curl -fsS http://130.210.125.135/api/health
+          curl -fsS -o /dev/null http://130.210.125.135/play/

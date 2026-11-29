@@ -1,0 +1,17 @@
+name: Uptime
+
+on:
+  schedule:
+    - cron: '*/15 * * * *'
+  workflow_dispatch:
+
+jobs:
+  check:
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Game page, API, TURN credentials
+        run: |
+          set -e
+          curl -fsS -m 15 -o /dev/null http://130.210.125.135/play/
+          curl -fsS -m 15 http://130.210.125.135/api/health
+          curl -fsS -m 15 http://130.210.125.135/api/ice | grep -q turn:
