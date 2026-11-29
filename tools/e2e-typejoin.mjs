@@ -41,4 +41,16 @@ await sleep(25000)
 await py(host, "import bascenev1 as bs\nprint('ROSTER', len(bs.get_game_roster()))")
 await sleep(2000)
 await c1.screenshot({ path: '/tmp/bweb/typejoin.png' })
+// CSTEPS: more client actions after joining (same shape as e2e-ui STEPS).
+for (const [i, s] of JSON.parse(process.env.CSTEPS || '[]').entries()) {
+  if (s.click) await c1.mouse.click(s.click[0], s.click[1])
+  if (s.key) await c1.keyboard.press(s.key)
+  await sleep(s.wait || 1500)
+  await c1.screenshot({ path: `/tmp/bweb/c-${i}.png` })
+}
+if (process.env.CSTEPS) {
+  await py(host, "import bascenev1 as bs\nprint('ROSTER', len(bs.get_game_roster()))")
+  await py(c1, "import bascenev1 as bs\nprint('ROSTER client session', type(bs.get_foreground_host_session()).__name__, bs.get_connection_to_host_info_2())")
+  await sleep(2000)
+}
 await b.close()

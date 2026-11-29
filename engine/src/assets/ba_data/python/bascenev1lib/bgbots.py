@@ -5,6 +5,7 @@
 from __future__ import annotations
 
 import random
+import weakref
 from typing import TYPE_CHECKING
 
 import bascenev1 as bs
@@ -44,26 +45,28 @@ class BotFiller:
     """Keeps (target - players) bots alive in a game activity."""
 
     def __init__(self, activity: bs.GameActivity, target: int) -> None:
-        self._activity = activity
+        # Weak, so a finished game can be freed and the menu can load.
+        self._activity = weakref.ref(activity)
         self._target = min(target, TARGET_FIGHTERS)
         self._bots = SpazBotSet()
         self._timer = bs.Timer(2.0, bs.WeakCallStrict(self._update), repeat=True)
 
-    def _spawn_pos(self) -> tuple[float, float, float]:
-        pts = self._activity.map.ffa_spawn_points or self._activity.map.spawn_points
+    def _spawn_pos(self, activity: bs.GameActivity) -> tuple[float, float, float]:
+        pts = activity.map.ffa_spawn_points or activity.map.spawn_points
         pt = random.choice(pts)
         return (pt[0], pt[1] + 1.0, pt[2])
 
     def _update(self) -> None:
-        if self._activity.has_ended():
+        activity = self._activity()
+        if activity is None or activity.has_ended():
             self._timer = None
             return
-        want = bots_wanted(self._target, len(self._activity.players))
+        want = bots_wanted(self._target, len(activity.players))
         living = self._bots.get_living_bots()
         have = len(living) + getattr(self._bots, '_spawning_count', 0)
         if have < want:
             self._bots.spawn_bot(
-                random.choice(BOT_TYPES), pos=self._spawn_pos(), spawn_time=1.0
+                random.choice(BOT_TYPES), pos=self._spawn_pos(activity), spawn_time=1.0
             )
         elif len(living) > want:
             living[-1].handlemessage(bs.DieMessage(immediate=True))
