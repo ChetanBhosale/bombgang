@@ -177,9 +177,12 @@ async function startGame() {
   function setBackground(on) {
     if (typeof Module === 'undefined' || !Module._web_set_background) return;
     if (on && !bgWorker) {
-      var src = 'setInterval(function(){postMessage(0)},16)';
+      // One tick in flight at a time, so a slow frame never floods the page.
+      var src = 'onmessage=function(){setTimeout(function(){postMessage(0)},16)};postMessage(0)';
       bgWorker = new Worker(URL.createObjectURL(new Blob([src], { type: 'text/javascript' })));
-      bgWorker.onmessage = function() { Module._web_tick(); };
+      bgWorker.onmessage = function() {
+        try { Module._web_tick(); } finally { if (bgWorker) bgWorker.postMessage(0); }
+      };
       Module._web_set_background(1);
     } else if (!on && bgWorker) {
       bgWorker.terminate();

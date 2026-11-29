@@ -498,7 +498,7 @@ class CreateRoomWindow(_BGWindow):
             ),
             'players': str(s.max_players),
             'public': 'Anyone (public)' if s.public else 'Only with code',
-            'bots': 'Fill empty slots' if s.bots else 'Off',
+            'bots': 'When you are alone' if s.bots else 'Off',
         }
         for key, btn in self._value_buttons.items():
             bui.buttonwidget(edit=btn, label=labels[key])

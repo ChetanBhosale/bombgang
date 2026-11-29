@@ -1,6 +1,6 @@
 # Released under the MIT License. See LICENSE for details.
 #
-"""Bots that fill empty slots in BombGang rooms until real players join."""
+"""Bots that keep a lone player company until a real player joins."""
 
 from __future__ import annotations
 
@@ -34,7 +34,9 @@ BOT_GAMES = {
 
 
 def bots_wanted(fighters_target: int, players: int) -> int:
-    """How many bots keep a match at the target number of fighters."""
+    """Bots only keep a lone player company; they leave once a friend joins."""
+    if players >= 2:
+        return 0
     return max(0, fighters_target - players)
 
 

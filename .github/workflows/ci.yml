@@ -56,17 +56,11 @@ jobs:
       - name: Build CPython for WASM
         run: engine/ballisticakit-web/ci/build_cpython.sh
 
-      - name: Cache game assets
-        uses: actions/cache@v4
-        with:
-          path: |
-            engine/build/assets
-            engine/.cache
-          key: assets-${{ runner.os }}-${{ hashFiles('engine/src/assets/**', 'engine/config/**') }}
-          restore-keys: assets-${{ runner.os }}-
-      - name: Build game assets
-        working-directory: engine
-        run: make assets-cmake
+      - name: Download game assets
+        run: |
+          curl -fsSL -o /tmp/assets.tar.gz https://github.com/${{ github.repository }}/releases/download/assets-v1/bombgang-assets-v1.tar.gz
+          echo "cfa772a8a9575003f20e1771336a3d409752108853dcf471d9590ff4345fc48d  /tmp/assets.tar.gz" | sha256sum -c -
+          mkdir -p engine/build/assets && tar -xzf /tmp/assets.tar.gz -C engine/build/assets
 
       - name: Cache web objects
         uses: actions/cache@v4
