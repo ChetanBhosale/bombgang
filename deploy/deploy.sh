@@ -21,6 +21,7 @@ STAGE="$(mktemp -d)"
 trap 'rm -rf "$STAGE"' EXIT
 for f in "${GAME_FILES[@]}"; do ln "$B/$f" "$STAGE/$f" 2>/dev/null || cp "$B/$f" "$STAGE/$f"; done
 cp "$B"/spinner*_preview.png "$STAGE/"
+for f in BallisticaKit.data BallisticaKit.wasm BallisticaKit.js; do gzip -9 -k -c "$STAGE/$f" > "$STAGE/$f.gz"; done
 chmod 755 "$STAGE"
 chmod 644 "$STAGE"/*
 "${RSYNC[@]}" "$STAGE/" "$VM:/var/www/bombgang/"
