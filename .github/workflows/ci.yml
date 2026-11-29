@@ -62,6 +62,10 @@ jobs:
           echo "cfa772a8a9575003f20e1771336a3d409752108853dcf471d9590ff4345fc48d  /tmp/assets.tar.gz" | sha256sum -c -
           mkdir -p engine/build/assets && tar -xzf /tmp/assets.tar.gz -C engine/build/assets
 
+      - name: Generate engine sources
+        working-directory: engine
+        run: make meta
+
       - name: Cache web objects
         uses: actions/cache@v4
         with:

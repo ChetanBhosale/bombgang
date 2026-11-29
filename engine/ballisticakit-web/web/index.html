@@ -173,22 +173,8 @@ async function startGame() {
     if (typeof FS !== 'undefined') FS.syncfs(false, function() {});
   });
   // Keep the game running in a hidden tab so a host never freezes the room.
-  var bgWorker = null;
   function setBackground(on) {
-    if (typeof Module === 'undefined' || !Module._web_set_background) return;
-    if (on && !bgWorker) {
-      // One tick in flight at a time, so a slow frame never floods the page.
-      var src = 'onmessage=function(){setTimeout(function(){postMessage(0)},16)};postMessage(0)';
-      bgWorker = new Worker(URL.createObjectURL(new Blob([src], { type: 'text/javascript' })));
-      bgWorker.onmessage = function() {
-        try { Module._web_tick(); } finally { if (bgWorker) bgWorker.postMessage(0); }
-      };
-      Module._web_set_background(1);
-    } else if (!on && bgWorker) {
-      bgWorker.terminate();
-      bgWorker = null;
-      Module._web_set_background(0);
-    }
+    if (typeof Module !== 'undefined' && Module._web_set_background) Module._web_set_background(on ? 1 : 0);
   }
   window._bgSetBackground = setBackground;
   document.addEventListener('visibilitychange', function() {
@@ -562,7 +548,21 @@ startGame();
     });
   }
 
-  function setResult(v) { window._bgJoinResult = v; }
+  // Join outcomes go to the server logs so failures can be traced.
+  var JOIN_EVENTS = { ok: 'join_ok', 'not-found': 'join_not_found', full: 'join_full', network: 'join_network', timeout: 'join_timeout' };
+  var lastJoinCode = '';
+  window.bgReport = function(event, detail) {
+    try {
+      fetch(window.BG_API + '/events', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' }, keepalive: true,
+        body: JSON.stringify({ event: event, code: (room && room.code) || lastJoinCode, detail: detail || '' })
+      }).catch(function() {});
+    } catch (e) {}
+  };
+  function setResult(v) {
+    window._bgJoinResult = v;
+    if (JOIN_EVENTS[v]) window.bgReport(JOIN_EVENTS[v]);
+  }
 
   function showBar() {
     var bar = document.getElementById('room-bar');
@@ -606,11 +606,13 @@ startGame();
     }).catch(function(e) {
       console.warn('[rooms] create failed', e);
       window._bgNotice = 'Could not create the room. Check your internet.';
+      window.bgReport('create_failed', String(e && e.message || e));
     });
   };
 
   window.bgJoinRoom = function(code) {
     window.bgLeaveRoom();
+    lastJoinCode = String(code || '').toUpperCase();
     api('GET', '/rooms/' + encodeURIComponent(code)).then(function(r) {
       if (!r || r.status === 404) return setResult('not-found');
       if (r.body.full) return setResult('full');

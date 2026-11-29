@@ -15,8 +15,9 @@ export function normalizeCode(code) {
 }
 
 export class Rooms {
-  constructor({ now = Date.now, random = Math.random, isHostOnline = () => false } = {}) {
+  constructor({ now = Date.now, random = Math.random, isHostOnline = () => false, onExpire = () => {} } = {}) {
     this.now = now
+    this.onExpire = onExpire
     this.random = random
     this.isHostOnline = isHostOnline
     this.rooms = new Map()
@@ -79,7 +80,10 @@ export class Rooms {
   sweep() {
     const cutoff = this.now() - ROOM_TTL_MS
     for (const [code, room] of this.rooms) {
-      if (room.lastBeat < cutoff && !this.isHostOnline(code)) this.rooms.delete(code)
+      if (room.lastBeat < cutoff && !this.isHostOnline(code)) {
+        this.rooms.delete(code)
+        this.onExpire(room)
+      }
     }
   }
 }

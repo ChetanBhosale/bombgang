@@ -104,9 +104,22 @@ def rejecting_invite_already_in_party_message() -> None:
     )
 
 
+def _report_web_event(event: str, detail: str) -> None:
+    """Send a join outcome to the BombGang server logs (web builds only)."""
+    try:
+        import _baplus
+
+        _baplus.web_js_run(
+            f'window.bgReport && window.bgReport({event!r}, {detail!r})'
+        )
+    except Exception:
+        pass
+
+
 def connection_failed_message() -> None:
     from babase._language import Lstr
 
+    _report_web_event('join_failed', 'connection failed')
     _babase.screenmessage(
         Lstr(resource='internal.connectionFailedText'), color=(1, 0.5, 0)
     )

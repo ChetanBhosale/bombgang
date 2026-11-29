@@ -235,16 +235,22 @@ EMSCRIPTEN_KEEPALIVE void web_text_input(const char* text) {
 }
 
 // Hidden tabs get no animation frames, which would freeze a hosted match.
-// While hidden the page ticks the loop itself from a worker timer.
-static void MainLoopCallback();
+// While hidden the loop runs on postMessage timing (not throttled) at about
+// 60 ticks a second.
+static bool g_background = false;
+static double g_last_bg_tick_ms = 0.0;
 EMSCRIPTEN_KEEPALIVE void web_set_background(int on) {
-  if (on) {
-    emscripten_pause_main_loop();
+  g_background = on != 0;
+  if (g_background) {
+    emscripten_set_main_loop_timing(EM_TIMING_SETIMMEDIATE, 0);
   } else {
-    emscripten_resume_main_loop();
+    emscripten_set_main_loop_timing(EM_TIMING_RAF, 1);
   }
+  // A pending animation frame never fires in a hidden tab; restarting the
+  // loop drops it and schedules the next tick with the new timing.
+  emscripten_pause_main_loop();
+  emscripten_resume_main_loop();
 }
-EMSCRIPTEN_KEEPALIVE void web_tick() { MainLoopCallback(); }
 
 EMSCRIPTEN_KEEPALIVE void web_on_idbfs_ready() {
   // Remove stale gamepad URL from previous session.
@@ -468,6 +474,12 @@ static void MainLoopCallback() {
       printf("[web] Engine init complete!\n");
     }
     return;
+  }
+
+  if (g_background) {
+    double now = emscripten_get_now();
+    if (now - g_last_bg_tick_ms < 16.0) return;
+    g_last_bg_tick_ms = now;
   }
 
   g_frame_count++;
