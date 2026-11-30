@@ -11,6 +11,7 @@
 #include "ballistica/shared/ballistica.h"
 #include "ballistica/core/core.h"
 #include "ballistica/core/support/core_config.h"
+#include "ballistica/core/platform/platform.h"
 #include "ballistica/base/base.h"
 #include "ballistica/base/graphics/graphics.h"
 #include "ballistica/base/graphics/graphics_server.h"
@@ -167,9 +168,18 @@ static bool IsSingleCodePoint(const char* s) {
   return n == 1;
 }
 
+// Keys typed into a text box on the page (like the name popup) stay with the page.
+static bool PageInputFocused() {
+  return EM_ASM_INT({
+    var a = document.activeElement;
+    return a && (a.tagName === 'INPUT' || a.tagName === 'TEXTAREA') ? 1 : 0;
+  }) != 0;
+}
+
 static EM_BOOL OnKeyDown(int type, const EmscriptenKeyboardEvent* e, void*) {
   using namespace ballistica::base;
   if (!g_base) return EM_FALSE;
+  if (PageInputFocused()) return EM_FALSE;
   SDL_Keycode sym = BrowserKeyToSDL(e);
   if (sym == SDLK_UNKNOWN) return EM_FALSE;
   SDL_Keysym keysym{};
@@ -190,6 +200,7 @@ static EM_BOOL OnKeyDown(int type, const EmscriptenKeyboardEvent* e, void*) {
 static EM_BOOL OnKeyUp(int type, const EmscriptenKeyboardEvent* e, void*) {
   using namespace ballistica::base;
   if (!g_base) return EM_FALSE;
+  if (PageInputFocused()) return EM_FALSE;
   SDL_Keycode sym = BrowserKeyToSDL(e);
   if (sym == SDLK_UNKNOWN) return EM_FALSE;
   SDL_Keysym keysym{};
@@ -226,6 +237,13 @@ struct WebGamepadClient {
 static WebGamepadClient g_web_gamepads[kMaxWebGamepads]{};
 
 extern "C" {
+
+// The name a guest player shows in game, chosen on the page.
+EMSCRIPTEN_KEEPALIVE void web_set_player_name(const char* name) {
+  if (ballistica::core::g_core && name && *name) {
+    ballistica::core::g_core->platform->SetDeviceName(name);
+  }
+}
 
 // Pasted text from the page goes to the focused text box.
 EMSCRIPTEN_KEEPALIVE void web_text_input(const char* text) {

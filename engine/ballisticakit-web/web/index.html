@@ -55,6 +55,34 @@
     border: 0; border-radius: 14px; padding: 7px 12px; cursor: pointer;
     background: #3fae5a; color: #fff; font: inherit; font-weight: 600;
   }
+  #room-name {
+    border: 0; background: none; color: #fff; opacity: 0.7; cursor: pointer;
+    font: inherit; text-decoration: underline;
+  }
+
+  #name-overlay {
+    position: fixed; inset: 0; z-index: 200;
+    display: flex; align-items: center; justify-content: center;
+    background: rgba(10, 8, 24, 0.7);
+    font: 15px/1.4 -apple-system, system-ui, sans-serif; color: #fff;
+  }
+  #name-overlay.hidden { display: none; }
+  #name-form {
+    width: min(340px, calc(100vw - 32px)); padding: 24px;
+    border-radius: 16px; background: #221c44;
+    display: flex; flex-direction: column; gap: 12px;
+  }
+  #name-form h2 { font-size: 20px; }
+  #name-input {
+    padding: 12px 14px; border-radius: 10px; border: 2px solid #4a3f86;
+    background: #120e2a; color: #fff; font: inherit; font-size: 17px; outline: none;
+  }
+  #name-input:focus { border-color: #8f7cff; }
+  #name-error { min-height: 20px; font-size: 13px; color: #ff8a8a; }
+  #name-save {
+    border: 0; border-radius: 10px; padding: 12px; cursor: pointer;
+    background: #3fae5a; color: #fff; font: inherit; font-weight: 700;
+  }
   canvas.emscripten {
     display: block; width: 100%; height: 100%;
     background: #000; border: 0; outline: 0;
@@ -70,13 +98,81 @@
   <div id="status">Loading...</div>
 </div>
 
+<div id="name-overlay" class="hidden">
+  <form id="name-form" autocomplete="off">
+    <h2>Pick your name</h2>
+    <p>This is how other players see you in game.</p>
+    <input id="name-input" maxlength="16" placeholder="Your name" spellcheck="false">
+    <div id="name-error"></div>
+    <button id="name-save" type="submit">Play</button>
+  </form>
+</div>
+
 <div id="room-bar" class="hidden">
   <span>Room <b id="room-code"></b></span>
   <span id="room-count"></span>
+  <button id="room-name" onclick="bgAskName()">Change name</button>
   <button id="room-copy" onclick="bgCopyInvite()">Copy invite link</button>
 </div>
 <canvas class="emscripten" id="canvas" oncontextmenu="event.preventDefault()" tabindex="-1"></canvas>
 
+
+<script>
+// Player name: saved in this browser, asked once before the first create or join.
+(function() {
+  var KEY = 'bombgang_name';
+  var overlay = document.getElementById('name-overlay');
+  var input = document.getElementById('name-input');
+  var error = document.getElementById('name-error');
+
+  function clean(raw) {
+    var n = String(raw || '').replace(/\s+/g, ' ').trim();
+    return /^[A-Za-z0-9 _.\-]{2,16}$/.test(n) ? n : '';
+  }
+  function saved() {
+    try { return clean(localStorage.getItem(KEY)); } catch (e) { return ''; }
+  }
+  var current = saved();
+
+  function apply() {
+    if (current && typeof Module !== 'undefined' && Module.ccall) {
+      Module.ccall('web_set_player_name', null, ['string'], [current]);
+    }
+  }
+
+  window.bgCleanName = clean;
+  window.bgApplyName = apply;
+  window.bgHasName = function() {
+    if (!current || window._bgNaming) return false;
+    apply();
+    return true;
+  };
+  window.bgAskName = function() {
+    window._bgNaming = true;
+    input.value = current;
+    error.textContent = '';
+    overlay.classList.remove('hidden');
+    setTimeout(function() { input.focus(); input.select(); }, 0);
+  };
+
+  document.getElementById('name-form').addEventListener('submit', function(ev) {
+    ev.preventDefault();
+    var n = clean(input.value);
+    if (!n) {
+      error.textContent = 'Use 2 to 16 letters, numbers, spaces, _ . or -';
+      return;
+    }
+    var changed = !!current && current !== n;
+    current = n;
+    try { localStorage.setItem(KEY, n); } catch (e) {}
+    apply();
+    window.bgTrack('name_set', { changed: changed });
+    input.blur();
+    overlay.classList.add('hidden');
+    window._bgNaming = false;
+  });
+})();
+</script>
 
 <script>
 var _spinnerInterval = (function() {
@@ -203,6 +299,7 @@ async function startGame() {
         console.warn(text);
     },
     onRuntimeInitialized: function() {
+      window.bgApplyName();
       progressBar.style.width = '100%';
       statusEl.textContent = '';
       clearInterval(_spinnerInterval);
