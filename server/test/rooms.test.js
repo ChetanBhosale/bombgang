@@ -73,3 +73,45 @@ test('room stays while its host is online even without heartbeats', () => {
   online.delete(a.code)
   assert.equal(rooms.get(a.code), null)
 })
+
+test('restore brings back a forgotten room only while its host is online', () => {
+  const online = new Set(['ABC234'])
+  const rooms = new Rooms({ isHostOnline: (code) => online.has(code) })
+  const r = rooms.restore('abc234', { isPublic: true, game: 'Elimination', teams: true, max: 6 })
+  assert.deepEqual(
+    { code: r.code, isPublic: r.isPublic, game: r.game, teams: r.teams, max: r.max, players: r.players },
+    { code: 'ABC234', isPublic: true, game: 'Elimination', teams: true, max: 6, players: 1 },
+  )
+  assert.equal(rooms.restore('ABC234', {}), null, 'existing room is not replaced')
+  assert.equal(rooms.restore('XYZ789', {}), null, 'host offline')
+  online.add('BAD!!!')
+  assert.equal(rooms.restore('BAD!!!', {}), null, 'invalid code')
+  online.add('ABCDEFG')
+  assert.equal(rooms.restore('ABCDEFG', {}), null, 'wrong length')
+})
+
+test('snapshot and load keep rooms across a restart', () => {
+  let t = 1000
+  const a = new Rooms({ now: () => t })
+  const pub = a.create({ isPublic: true, game: 'Hockey', teams: true, max: 4 })
+  a.beat(pub.code, 3)
+  pub.createdAt = 500
+  const saved = JSON.parse(JSON.stringify(a.snapshot()))
+
+  const b = new Rooms({ now: () => t })
+  assert.equal(b.load(saved), 1)
+  const r = b.get(pub.code)
+  assert.deepEqual(
+    { isPublic: r.isPublic, game: r.game, teams: r.teams, max: r.max, players: r.players, lastBeat: r.lastBeat, createdAt: r.createdAt },
+    { isPublic: true, game: 'Hockey', teams: true, max: 4, players: 3, lastBeat: 1000, createdAt: 500 },
+  )
+  t = 1000 + ROOM_TTL_MS + 1
+  assert.equal(b.get(pub.code), null, 'a loaded room still expires without heartbeats')
+})
+
+test('load skips bad entries and duplicates', () => {
+  const rooms = new Rooms()
+  assert.equal(rooms.load(null), 0)
+  assert.equal(rooms.load([{ code: 'nope' }, null, { code: 'ABC234', players: 99, max: 3, lastBeat: Date.now() }, { code: 'ABC234', lastBeat: Date.now() }]), 1)
+  assert.equal(rooms.get('ABC234').players, 3)
+})
