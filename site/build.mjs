@@ -28,16 +28,17 @@ const fmtDate = (d) =>
 
 const ld = (obj) => `<script type="application/ld+json">${JSON.stringify(obj).replace(/</g, '\\u003c')}</script>`
 
-function page({ title, description, urlPath, body, schema = [], ogImage = '/img/og.jpg', type = 'website' }) {
+function page({ title, description, urlPath, body, schema = [], ogImage = '/img/og.jpg', type = 'website', lang = 'en', alternates = [] }) {
   const url = SITE + urlPath
   return `<!doctype html>
-<html lang="en">
+<html lang="${lang}">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>${escapeHtml(title)}</title>
 <meta name="description" content="${escapeHtml(description)}">
 <link rel="canonical" href="${url}">
+${alternates.map(([l, u]) => `<link rel="alternate" hreflang="${l}" href="${SITE}${u}">`).join('\n')}
 <meta name="robots" content="index, follow, max-image-preview:large">
 <meta name="theme-color" content="#1b1430">
 <meta property="og:type" content="${type}">
@@ -64,7 +65,7 @@ ${body}
 <footer class="foot">
   <div class="wrap">
     <p><strong>${NAME}</strong> is a free browser version of BombSquad, running on Ballistica, the open source engine behind BombSquad. BombSquad is made by Eric Froemling.</p>
-    <p><a href="/">Home</a> · <a href="/play/">Play</a> · <a href="/blogs/">Blog</a> · <a href="/blogs/feed.xml">RSS</a></p>
+    <p><a href="/">Home</a> · <a href="/play/">Play</a> · <a href="/blogs/">Blog</a> · <a href="/about/">About</a> · <a href="/privacy/">Privacy</a> · <a href="/blogs/feed.xml">RSS</a></p>
   </div>
 </footer>
 </body>
@@ -107,7 +108,7 @@ const SHOTS = [
 ]
 
 function landing() {
-  const latest = posts.slice(0, 3)
+  const latest = posts.filter((p) => p.lang === 'en').slice(0, 3)
   const body = `<main>
 <section class="hero">
   <div class="wrap hero-grid">
@@ -227,7 +228,7 @@ ${latest.length ? `<section class="band"><div class="wrap">
 }
 
 function card(p) {
-  return `<li class="card"><a href="/blogs/${p.slug}/"><h3>${escapeHtml(p.title)}</h3><p>${escapeHtml(p.description)}</p><time datetime="${p.date}">${fmtDate(p.date)}</time></a></li>`
+  return `<li class="card"><a href="/blogs/${p.slug}/" hreflang="${p.lang}"><h3>${escapeHtml(p.title)}</h3><p>${escapeHtml(p.description)}</p><time datetime="${p.date}">${fmtDate(p.date)}</time></a></li>`
 }
 
 function blogIndex() {
@@ -254,6 +255,14 @@ function blogIndex() {
   })
 }
 
+function alternatesFor(p) {
+  if (!p.group) return []
+  const same = posts.filter((o) => o.group === p.group)
+  const list = same.map((o) => [o.lang, `/blogs/${o.slug}/`])
+  const en = same.find((o) => o.lang === 'en')
+  return en ? [...list, ['x-default', `/blogs/${en.slug}/`]] : list
+}
+
 function postPage(p) {
   const url = `${SITE}/blogs/${p.slug}/`
   const updated = p.updated && p.updated !== p.date ? ` · Updated <time datetime="${p.updated}">${fmtDate(p.updated)}</time>` : ''
@@ -271,6 +280,8 @@ ${markdownToHtml(p.body)}
     description: p.description,
     urlPath: `/blogs/${p.slug}/`,
     type: 'article',
+    lang: p.lang,
+    alternates: alternatesFor(p),
     body,
     schema: [
       {
@@ -278,6 +289,7 @@ ${markdownToHtml(p.body)}
         '@type': 'BlogPosting',
         headline: p.title,
         description: p.description,
+        inLanguage: p.lang,
         datePublished: p.date,
         dateModified: p.updated || p.date,
         author: { '@type': 'Organization', name: p.author, url: `${SITE}/` },
@@ -298,11 +310,35 @@ ${markdownToHtml(p.body)}
   })
 }
 
+const pages = fs
+  .readdirSync(path.join(HERE, 'content/pages'))
+  .filter((f) => f.endsWith('.md'))
+  .map((f) => parsePost(read(`content/pages/${f}`), f.replace(/\.md$/, '')))
+
+function staticPage(p) {
+  const body = `<main class="wrap article">
+<nav class="crumbs"><a href="/">Home</a> / ${escapeHtml(p.title)}</nav>
+<article>
+<h1>${escapeHtml(p.title)}</h1>
+<p class="meta">Last updated <time datetime="${p.updated || p.date}">${fmtDate(p.updated || p.date)}</time></p>
+${markdownToHtml(p.body)}
+</article>
+</main>`
+  return page({
+    title: `${p.title} | ${NAME}`,
+    description: p.description,
+    urlPath: `/${p.slug}/`,
+    body,
+    schema: [{ '@context': 'https://schema.org', '@type': p.schemaType || 'WebPage', name: p.title, url: `${SITE}/${p.slug}/`, dateModified: p.updated || p.date }],
+  })
+}
+
 function sitemap() {
   const urls = [
     ['/', posts[0]?.updated || posts[0]?.date],
     ['/play/', null],
     ['/blogs/', posts[0]?.updated || posts[0]?.date],
+    ...pages.map((p) => [`/${p.slug}/`, p.updated || p.date]),
     ...posts.map((p) => [`/blogs/${p.slug}/`, p.updated || p.date]),
   ]
   return `<?xml version="1.0" encoding="UTF-8"?>
@@ -318,6 +354,21 @@ function feed() {
 <title>${NAME} Blog</title><link>${SITE}/blogs/</link><description>BombSquad guides and news</description>
 ${posts.map((p) => `<item><title>${escapeHtml(p.title)}</title><link>${SITE}/blogs/${p.slug}/</link><guid>${SITE}/blogs/${p.slug}/</guid><pubDate>${new Date(`${p.date}T00:00:00Z`).toUTCString()}</pubDate><description>${escapeHtml(p.description)}</description></item>`).join('\n')}
 </channel></rss>
+`
+}
+
+function llms() {
+  return `# ${NAME}
+
+> Free browser version of BombSquad. Play BombSquad online with friends in Chrome or Edge, no download. Rooms hold 2 to 8 players and run 13 game modes.
+
+- [Play](${SITE}/play/): the game
+- [How to play BombSquad online with friends](${SITE}/blogs/play-bombsquad-online-with-friends/)
+- [BombSquad keyboard controls](${SITE}/blogs/bombsquad-keyboard-controls/)
+
+## Blog
+
+${posts.map((p) => `- [${p.title}](${SITE}/blogs/${p.slug}/): ${p.description}`).join('\n')}
 `
 }
 
@@ -341,6 +392,8 @@ fs.cpSync(path.join(HERE, 'public'), OUT, { recursive: true })
 write('index.html', landing())
 write('blogs/index.html', blogIndex())
 for (const p of posts) write(`blogs/${p.slug}/index.html`, postPage(p))
+for (const p of pages) write(`${p.slug}/index.html`, staticPage(p))
+write('llms.txt', llms())
 write('sitemap.xml', sitemap())
 write('blogs/feed.xml', feed())
 write('robots.txt', ROBOTS)

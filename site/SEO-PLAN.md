@@ -14,6 +14,11 @@ A keyword tool with volumes (DataForSEO, Keywords Everywhere) would rank these p
 | `/blogs/bombsquad-game-modes-explained/` | bombsquad game modes | bombsquad gameplay |
 | `/blogs/bombsquad-tips-and-tricks/` | bombsquad tips and tricks | bombsquad tips |
 | `/blogs/games-like-bombsquad/` | games like bombsquad | games like bombsquad to play with friends, multiplayer games like bombsquad |
+| `/blogs/bombsquad-maps/` | bombsquad maps | |
+| `/blogs/bombsquad-public-servers/` | bombsquad server list | bombsquad public server, join bombsquad online |
+| `/blogs/bombsquad-mods/` | bombsquad mods | bombsquad mods pc, bombsquad plugins |
+| `/blogs/como-jugar-bombsquad-online/` (es) | como jugar bombsquad online | |
+| `/blogs/cara-main-bombsquad-multiplayer-online/` (id) | cara main bombsquad multiplayer online | cara multiplayer bombsquad |
 
 Avoid "online bomb squad" alone: results mix Albion Online and GTA Online.
 Avoid phone keywords (iphone, ios, android) until phones are supported.
@@ -23,10 +28,7 @@ Avoid phone keywords (iphone, ios, android) until phones are supported.
 | Keyword | Post idea |
 |---|---|
 | how to play bombsquad with friends offline | Same room, one keyboard, or LAN; only if the game supports it |
-| bombsquad mods | What mods are, and which ones BombGang supports (none yet) |
-| bombsquad server list | Public rooms in Join Global |
-| como jugar bombsquad online | Spanish version of the friends guide |
-| cara main bombsquad multiplayer online | Indonesian version of the friends guide |
+| como jugar bombsquad online (pt) | Portuguese version of the friends guide (como jogar bomb squad online) |
 
 ## Off-site (needs a person)
 

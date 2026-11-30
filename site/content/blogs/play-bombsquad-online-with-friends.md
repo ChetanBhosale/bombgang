@@ -2,6 +2,7 @@
 title: How to Play BombSquad Online With Friends (Browser Guide)
 description: Step by step guide to creating a BombSquad room in your browser, sending the invite link and fighting your friends. No download needed.
 date: 2026-11-30
+group: friends-guide
 ---
 You can play BombSquad online with friends straight from your browser on playbombsquad.com. One player creates a room, sends the invite link, and everyone else opens it to join the same match. There is nothing to install and no account to make.
 

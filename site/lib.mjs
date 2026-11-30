@@ -79,5 +79,5 @@ export function parsePost(text, slug) {
     if (!meta[key]) throw new Error(`${slug}: front matter needs ${key}`)
   }
   if (!/^\d{4}-\d{2}-\d{2}$/.test(meta.date)) throw new Error(`${slug}: date must be YYYY-MM-DD`)
-  return { slug, author: 'BombGang team', ...meta, body: m[2] }
+  return { slug, author: 'BombGang team', lang: 'en', ...meta, body: m[2] }
 }
