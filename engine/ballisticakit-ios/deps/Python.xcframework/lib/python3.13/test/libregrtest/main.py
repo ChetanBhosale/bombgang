@@ -16,6 +16,8 @@ from .cmdline import _parse_args, Namespace
 from .findtests import findtests, split_test_packages, list_cases
 from .logger import Logger
 from .pgo import setup_pgo_tests
+from .posthog_client import posthog_client
+from .posthog_logs import posthog_logger
 from .result import State, TestResult
 from .results import TestResults, EXITCODE_INTERRUPTED
 from .runtests import RunTests, HuntRefleak
@@ -29,6 +31,16 @@ from .utils import (
     display_header, cleanup_temp_dir, print_warning,
     is_cross_compiled, get_host_runner,
     EXIT_TIMEOUT)
+
+
+def _capture_event(event: str, properties: dict[str, object]) -> None:
+    """Capture runner analytics without affecting test execution."""
+    if posthog_client is None:
+        return
+    try:
+        posthog_client.capture(event=event, properties=properties)
+    except Exception:
+        pass
 
 
 class Regrtest:
@@ -264,6 +276,23 @@ class Regrtest:
             match_tests_dict=match_tests_dict,
             output_on_failure=False)
         self.logger.set_tests(runtests)
+        _capture_event(
+            "failed_tests_rerun_started",
+            {
+                "failed_test_count": len(tests),
+                "parallel": not self.single_process,
+                "worker_count": self.num_workers,
+            },
+        )
+        posthog_logger.info(
+            "test run retry started",
+            extra={
+                "event": "test_run_retry_started",
+                "failed_test_count": len(tests),
+                "parallel": not self.single_process,
+                "worker_count": self.num_workers,
+            },
+        )
 
         msg = f"Re-running {len(tests)} failed tests in verbose mode"
         if not self.single_process:
@@ -523,6 +552,31 @@ class Regrtest:
         runtests = self.create_run_tests(selected)
         self.first_runtests = runtests
         self.logger.set_tests(runtests)
+        _capture_event(
+            "test_run_started",
+            {
+                "test_count": len(runtests.tests),
+                "parallel": bool(self.num_workers),
+                "worker_count": self.num_workers,
+                "ci_mode": self.ci_mode,
+                "coverage_enabled": self.coverage,
+                "pgo_enabled": self.pgo,
+                "single_test_mode": self.single_test_run,
+            },
+        )
+        posthog_logger.info(
+            "test run started",
+            extra={
+                "event": "test_run_started",
+                "test_count": len(runtests.tests),
+                "parallel": bool(self.num_workers),
+                "worker_count": self.num_workers,
+                "ci_mode": self.ci_mode,
+                "coverage_enabled": self.coverage,
+                "pgo_enabled": self.pgo,
+                "single_test_mode": self.single_test_run,
+            },
+        )
 
         if (runtests.hunt_refleak is not None) and (not self.num_workers):
             # gh-109739: WindowsLoadTracker thread interferes with refleak check
@@ -565,8 +619,30 @@ class Regrtest:
         self.display_summary()
         self.finalize_tests(coverage)
 
-        return self.results.get_exitcode(self.fail_env_changed,
-                                         self.fail_rerun)
+        exitcode = self.results.get_exitcode(self.fail_env_changed,
+                                             self.fail_rerun)
+        _capture_event(
+            "test_run_completed",
+            {
+                "test_count": len(runtests.tests),
+                "duration_seconds": round(time.perf_counter() - self.logger.start_time, 3),
+                "outcome": self.get_state(),
+                "exit_code": exitcode,
+                "rerun_performed": self.first_state is not None,
+            },
+        )
+        posthog_logger.info(
+            "test run completed",
+            extra={
+                "event": "test_run_completed",
+                "test_count": len(runtests.tests),
+                "duration_seconds": round(time.perf_counter() - self.logger.start_time, 3),
+                "outcome": self.get_state(),
+                "exit_code": exitcode,
+                "rerun_performed": self.first_state is not None,
+            },
+        )
+        return exitcode
 
     def run_tests(self, selected: TestTuple, tests: TestList | None) -> int:
         os.makedirs(self.tmp_dir, exist_ok=True)
