@@ -17,6 +17,7 @@ emcmake cmake -S "$HERE" -B "$HERE/build" -G Ninja -DCMAKE_BUILD_TYPE=Release >/
 rm -f "$HERE"/build/BallisticaKit.{html,js,wasm,data}
 cmake --build "$HERE/build" -j"$(getconf _NPROCESSORS_ONLN)"
 SIZE=$(wc -c < "$HERE/build/BallisticaKit.data" | tr -d " ")
-sed "s/^var TOTAL_SIZE = [0-9]*;/var TOTAL_SIZE = $SIZE;/" "$HERE/web/index.html" > "$HERE/build/index.html"
+DATA_VERSION=$(cat "$HERE/build/BallisticaKit.data" "$HERE/build/BallisticaKit.js" | shasum -a 256 | cut -c1-16)
+sed -e "s/^var TOTAL_SIZE = [0-9]*;/var TOTAL_SIZE = $SIZE;/" -e "s/__DATA_VERSION__/$DATA_VERSION/" "$HERE/web/index.html" > "$HERE/build/index.html"
 cp "$HERE"/web/*.png "$HERE"/web/*.js "$HERE/build/"
 echo "Built. Serve with: cd $HERE/build && python3 -m http.server 8090"

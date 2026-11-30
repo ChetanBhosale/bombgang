@@ -80,12 +80,23 @@
 
 <script>
 var _spinnerInterval = (function() {
-  var img = document.getElementById('bomb-spinner');
+  // Swap preloaded image nodes instead of changing src, so frames never go back to the network.
+  var shown = document.getElementById('bomb-spinner');
   var frames = [];
-  for (var i = 0; i < 12; i++) frames.push('spinner' + i + '_preview.png');
-  frames.forEach(function(s) { var p = new Image(); p.src = s; });
+  for (var i = 0; i < 12; i++) {
+    var f = new Image();
+    f.id = 'bomb-spinner';
+    f.alt = '';
+    f.src = 'spinner' + i + '_preview.png';
+    frames.push(f);
+  }
   var idx = 0;
-  return setInterval(function() { idx = (idx + 1) % 12; img.src = frames[idx]; }, 80);
+  return setInterval(function() {
+    idx = (idx + 1) % 12;
+    if (!frames[idx].complete) return;
+    shown.replaceWith(frames[idx]);
+    shown = frames[idx];
+  }, 80);
 })();
 
 var progressBar = document.getElementById('progress-bar');
@@ -100,8 +111,48 @@ canvasEl.addEventListener('webglcontextlost', function(e) {
 
 var PARTS = ['BallisticaKit.data'];
 var TOTAL_SIZE = 174122348;
+// build.sh stamps a hash of the game files here; the cache is skipped while it is unstamped.
+var DATA_VERSION = '__DATA_VERSION__';
+var GAME_CACHE = 'bombgang-game';
 
-var loadStart = performance.now(), downloadMs = 0;
+var loadStart = performance.now(), downloadMs = 0, fromCache = false;
+
+async function openGameCache() {
+  if (!window.caches || DATA_VERSION.indexOf('__') === 0) return null;
+  try { return await caches.open(GAME_CACHE); } catch (e) { return null; }
+}
+
+// Keeps the game data in the browser so later visits start without downloading it again.
+async function loadGameData() {
+  var key = 'BallisticaKit.data?v=' + DATA_VERSION;
+  var cache = await openGameCache();
+  if (cache) {
+    try {
+      statusEl.textContent = 'Loading...';
+      var hit = await cache.match(key);
+      if (hit) {
+        var cached = await hit.arrayBuffer();
+        if (cached.byteLength === TOTAL_SIZE) {
+          fromCache = true;
+          progressBar.style.width = '85%';
+          return cached;
+        }
+        await cache.delete(key);
+      }
+    } catch (e) {}
+  }
+  var buf = await loadDataParts();
+  if (cache && buf.byteLength === TOTAL_SIZE) {
+    var body = new Response(buf);
+    (async function() {
+      try {
+        for (var old of await cache.keys()) if (!old.url.endsWith(key)) await cache.delete(old);
+        await cache.put(key, body);
+      } catch (e) {}
+    })();
+  }
+  return buf;
+}
 
 async function loadDataParts() {
   var chunks = [], loaded = 0;
@@ -130,7 +181,7 @@ async function loadDataParts() {
 }
 
 async function startGame() {
-  var dataBuffer = await loadDataParts();
+  var dataBuffer = await loadGameData();
   downloadMs = performance.now() - loadStart;
   statusEl.textContent = 'Starting engine...';
   progressBar.style.width = '90%';
@@ -159,6 +210,7 @@ async function startGame() {
       window.bgTrack('game_loaded', {
         load_seconds: Math.round((performance.now() - loadStart) / 100) / 10,
         download_seconds: Math.round(downloadMs / 100) / 10,
+        from_cache: fromCache,
         from_room_link: !!window._bgRoomFromUrl
       });
       // Start web gamepad host after a short delay.
