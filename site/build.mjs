@@ -1,0 +1,346 @@
+// Builds the public site (landing page, blog, sitemap) into site/dist.
+// Plain HTML with no client JavaScript, so every crawler sees the full text.
+import fs from 'node:fs'
+import path from 'node:path'
+import { fileURLToPath } from 'node:url'
+import { markdownToHtml, parsePost, escapeHtml } from './lib.mjs'
+
+const HERE = path.dirname(fileURLToPath(import.meta.url))
+const SITE = 'https://playbombsquad.com'
+const NAME = 'BombGang'
+const OUT = process.env.OUT || path.join(HERE, 'dist')
+
+const read = (p) => fs.readFileSync(path.join(HERE, p), 'utf8')
+const write = (rel, body) => {
+  const file = path.join(OUT, rel)
+  fs.mkdirSync(path.dirname(file), { recursive: true })
+  fs.writeFileSync(file, body)
+}
+
+const posts = fs
+  .readdirSync(path.join(HERE, 'content/blogs'))
+  .filter((f) => f.endsWith('.md'))
+  .map((f) => parsePost(read(`content/blogs/${f}`), f.replace(/\.md$/, '')))
+  .sort((a, b) => b.date.localeCompare(a.date))
+
+const fmtDate = (d) =>
+  new Date(`${d}T00:00:00Z`).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' })
+
+const ld = (obj) => `<script type="application/ld+json">${JSON.stringify(obj).replace(/</g, '\\u003c')}</script>`
+
+function page({ title, description, urlPath, body, schema = [], ogImage = '/img/og.jpg', type = 'website' }) {
+  const url = SITE + urlPath
+  return `<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>${escapeHtml(title)}</title>
+<meta name="description" content="${escapeHtml(description)}">
+<link rel="canonical" href="${url}">
+<meta name="robots" content="index, follow, max-image-preview:large">
+<meta name="theme-color" content="#1b1430">
+<meta property="og:type" content="${type}">
+<meta property="og:site_name" content="${NAME}">
+<meta property="og:title" content="${escapeHtml(title)}">
+<meta property="og:description" content="${escapeHtml(description)}">
+<meta property="og:url" content="${url}">
+<meta property="og:image" content="${SITE}${ogImage}">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="/img/icon.png">
+<link rel="alternate" type="application/rss+xml" title="${NAME} blog" href="${SITE}/blogs/feed.xml">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Lilita+One&family=Nunito:wght@400;600;800&display=swap">
+<link rel="stylesheet" href="/style.css">
+${schema.map(ld).join('\n')}
+</head>
+<body>
+<header class="top">
+  <a class="brand" href="/"><img src="/img/icon.png" alt="" width="32" height="32">${NAME}</a>
+  <nav><a href="/#how">How to play</a><a href="/#modes">Modes</a><a href="/blogs/">Blog</a><a class="btn small" href="/play/">Play now</a></nav>
+</header>
+${body}
+<footer class="foot">
+  <div class="wrap">
+    <p><strong>${NAME}</strong> is a free browser version of BombSquad, running on Ballistica, the open source engine behind BombSquad. BombSquad is made by Eric Froemling.</p>
+    <p><a href="/">Home</a> · <a href="/play/">Play</a> · <a href="/blogs/">Blog</a> · <a href="/blogs/feed.xml">RSS</a></p>
+  </div>
+</footer>
+</body>
+</html>
+`
+}
+
+const MODES = [
+  ['Death Match', 'Everyone for themselves. First to the kill target wins. The classic way to fight your friends.'],
+  ['Elimination', 'Each player has a few lives. Last one standing wins the round.'],
+  ['King of the Hill', 'Hold the glowing zone. The longer you stay on it, the more points you get.'],
+  ['Capture the Flag', 'Steal the other team’s flag and bring it home without dropping it.'],
+  ['Hockey', 'Knock the puck into the goal. Bombs are allowed, of course.'],
+  ['Football', 'Carry the ball into the end zone for a touchdown.'],
+  ['Race', 'Run the track and hit every checkpoint before anyone else.'],
+  ['Meteor Shower', 'Bombs rain from the sky. Survive the longest.'],
+  ['Keep Away', 'Grab the flag and keep it away from everyone else.'],
+  ['Chosen One', 'One player glows. Whoever kills them becomes the chosen one.'],
+  ['Conquest', 'Capture every flag on the map to win.'],
+  ['Assault', 'Get a player onto the enemy team’s flag.'],
+  ['Easter Egg Hunt', 'Collect as many eggs as you can before time runs out.'],
+]
+
+const FAQ = [
+  ['Is BombGang free to play?', 'Yes. BombGang is free and runs in your browser. There is nothing to install and you do not need an account.'],
+  ['Can I play BombSquad online with my friends?', 'Yes. Click Play, then Create Room. You get a six letter room code and an invite link. Send the link to your friends and they join your match straight from their browser.'],
+  ['Do I need to download anything?', 'No. The game runs in Chrome or Edge on a computer. The first load downloads about 70 MB of game files, and the browser keeps them for next time.'],
+  ['How many players can join one room?', 'A room holds 2 to 8 players. The host picks the limit when creating the room.'],
+  ['What are the keyboard controls?', 'Move with W A S D, jump with Space, punch with P, throw a bomb with O and grab with I. Hold any key to run.'],
+  ['Can I play alone?', 'Yes. If you are alone in a room, bots join to fight you. They leave as soon as a friend joins, so your friends are your only enemies.'],
+  ['Does it work on a phone?', 'BombGang is built for a computer with a keyboard. Phone and tablet support is not ready yet.'],
+]
+
+const SHOTS = [
+  ['/img/shot-fight.jpg', 'Players fighting with bombs on a wooden map in BombGang'],
+  ['/img/shot-menu.jpg', 'BombGang main menu with the Play button'],
+  ['/img/shot-room.jpg', 'Create Room screen with mode, game, map and player options'],
+]
+
+function landing() {
+  const latest = posts.slice(0, 3)
+  const body = `<main>
+<section class="hero">
+  <div class="wrap hero-grid">
+    <div>
+      <p class="eyebrow">Free · No download · Up to 8 players</p>
+      <h1>Play BombSquad online in your browser</h1>
+      <p class="lead">${NAME} is BombSquad in your browser. Throw bombs, punch, grab and toss your friends off the map in 13 party game modes. Create a room, send the link, and your friends join in seconds. It is free and nothing needs to be installed.</p>
+      <div class="cta"><a class="btn big" href="/play/">Play now</a><a class="btn ghost" href="#how">How to play with friends</a></div>
+    </div>
+    <figure class="hero-shot"><img src="${SHOTS[0][0]}" alt="${SHOTS[0][1]}" width="1280" height="720" fetchpriority="high"></figure>
+  </div>
+</section>
+
+<section id="how" class="band">
+  <div class="wrap">
+    <h2>How do I play BombSquad with friends online?</h2>
+    <p class="answer">Open the game, click <strong>Play</strong>, then <strong>Create Room</strong>. Pick a game and a map, and click Create Room again. Copy the invite link from the bar at the bottom and send it to your friends. When they open the link they land in your match.</p>
+    <ol class="steps">
+      <li><span>1</span><h3>Open the game</h3><p>Go to <a href="/play/">playbombsquad.com/play</a>. The first load takes a moment.</p></li>
+      <li><span>2</span><h3>Create a room</h3><p>Choose Free-for-All or 2 Teams, the game mode, map, player limit and who can join.</p></li>
+      <li><span>3</span><h3>Send the link</h3><p>Click Copy invite link and share it. Friends can also type the six letter code in Join Room.</p></li>
+      <li><span>4</span><h3>Fight</h3><p>Press P to join the match. Last one standing gets bragging rights.</p></li>
+    </ol>
+  </div>
+</section>
+
+<section class="wrap split">
+  <div>
+    <h2>What are the BombSquad keyboard controls?</h2>
+    <p class="answer">${NAME} uses the keyboard. Move with W A S D, jump with Space, punch with P, throw bombs with O and grab with I. Hold any key while moving to run.</p>
+  </div>
+  <table class="keys">
+    <thead><tr><th>Action</th><th>Key</th></tr></thead>
+    <tbody>
+      <tr><td>Move</td><td><kbd>W</kbd> <kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd></td></tr>
+      <tr><td>Jump</td><td><kbd>Space</kbd></td></tr>
+      <tr><td>Punch</td><td><kbd>P</kbd></td></tr>
+      <tr><td>Bomb</td><td><kbd>O</kbd></td></tr>
+      <tr><td>Grab and throw</td><td><kbd>I</kbd></td></tr>
+      <tr><td>Run</td><td>Hold any key</td></tr>
+      <tr><td>Menu</td><td><kbd>Esc</kbd></td></tr>
+    </tbody>
+  </table>
+</section>
+
+<section id="modes" class="band">
+  <div class="wrap">
+    <h2>Which game modes can I play?</h2>
+    <p class="answer">Every room can run any of 13 BombSquad game modes, on every map, as Free-for-All or 2 Teams. To fight your friends one on one, pick Death Match in Free-for-All.</p>
+    <ul class="modes">
+      ${MODES.map(([n, d]) => `<li><h3>${n}</h3><p>${d}</p></li>`).join('\n      ')}
+    </ul>
+  </div>
+</section>
+
+<section class="wrap">
+  <h2>Screenshots</h2>
+  <div class="shots">
+    ${SHOTS.map(([src, alt]) => `<figure><img src="${src}" alt="${alt}" width="1280" height="720" loading="lazy"><figcaption>${alt}</figcaption></figure>`).join('\n    ')}
+  </div>
+</section>
+
+<section class="wrap faq">
+  <h2>Frequently asked questions</h2>
+  ${FAQ.map(([q, a]) => `<details><summary>${q}</summary><p>${a}</p></details>`).join('\n  ')}
+</section>
+
+${latest.length ? `<section class="band"><div class="wrap">
+  <h2>From the blog</h2>
+  <ul class="cards">${latest.map(card).join('')}</ul>
+  <p><a href="/blogs/">All posts</a></p>
+</div></section>` : ''}
+
+<section class="wrap final">
+  <h2>Ready to throw some bombs?</h2>
+  <a class="btn big" href="/play/">Play BombSquad now</a>
+</section>
+</main>`
+
+  return page({
+    title: 'Play BombSquad Online Free in Your Browser | BombGang',
+    description: 'Play BombSquad online for free in your browser. Create a room, send the link and fight your friends in 13 game modes with up to 8 players. No download.',
+    urlPath: '/',
+    body,
+    schema: [
+      {
+        '@context': 'https://schema.org',
+        '@type': 'WebSite',
+        name: NAME,
+        alternateName: 'Play BombSquad',
+        url: `${SITE}/`,
+      },
+      {
+        '@context': 'https://schema.org',
+        '@type': 'VideoGame',
+        name: NAME,
+        alternateName: 'BombSquad in the browser',
+        url: `${SITE}/`,
+        description: 'A free browser version of the BombSquad party game. Online rooms for 2 to 8 players and 13 game modes.',
+        image: `${SITE}/img/og.jpg`,
+        screenshot: SHOTS.map(([src]) => SITE + src),
+        genre: ['Party game', 'Action', 'Multiplayer'],
+        gamePlatform: 'Web browser',
+        applicationCategory: 'GameApplication',
+        operatingSystem: 'Windows, macOS, Linux, ChromeOS',
+        playMode: ['MultiPlayer', 'SinglePlayer'],
+        numberOfPlayers: { '@type': 'QuantitativeValue', minValue: 1, maxValue: 8 },
+        offers: { '@type': 'Offer', price: '0', priceCurrency: 'USD', availability: 'https://schema.org/InStock' },
+      },
+      {
+        '@context': 'https://schema.org',
+        '@type': 'FAQPage',
+        mainEntity: FAQ.map(([q, a]) => ({ '@type': 'Question', name: q, acceptedAnswer: { '@type': 'Answer', text: a } })),
+      },
+    ],
+  })
+}
+
+function card(p) {
+  return `<li class="card"><a href="/blogs/${p.slug}/"><h3>${escapeHtml(p.title)}</h3><p>${escapeHtml(p.description)}</p><time datetime="${p.date}">${fmtDate(p.date)}</time></a></li>`
+}
+
+function blogIndex() {
+  const body = `<main class="wrap article">
+<nav class="crumbs"><a href="/">Home</a> / Blog</nav>
+<h1>BombSquad guides and news</h1>
+<p class="lead">Guides for playing BombSquad in your browser: controls, game modes, tips for beating your friends, and what is new in ${NAME}.</p>
+<ul class="cards">${posts.map(card).join('')}</ul>
+</main>`
+  return page({
+    title: `BombSquad Guides and Tips | ${NAME} Blog`,
+    description: 'BombSquad guides: keyboard controls, game modes, tips to win, and how to play online with friends in your browser.',
+    urlPath: '/blogs/',
+    body,
+    schema: [
+      {
+        '@context': 'https://schema.org',
+        '@type': 'Blog',
+        name: `${NAME} Blog`,
+        url: `${SITE}/blogs/`,
+        blogPost: posts.map((p) => ({ '@type': 'BlogPosting', headline: p.title, url: `${SITE}/blogs/${p.slug}/`, datePublished: p.date })),
+      },
+    ],
+  })
+}
+
+function postPage(p) {
+  const url = `${SITE}/blogs/${p.slug}/`
+  const updated = p.updated && p.updated !== p.date ? ` · Updated <time datetime="${p.updated}">${fmtDate(p.updated)}</time>` : ''
+  const body = `<main class="wrap article">
+<nav class="crumbs"><a href="/">Home</a> / <a href="/blogs/">Blog</a></nav>
+<article>
+<h1>${escapeHtml(p.title)}</h1>
+<p class="meta">By ${escapeHtml(p.author)} · <time datetime="${p.date}">${fmtDate(p.date)}</time>${updated}</p>
+${markdownToHtml(p.body)}
+</article>
+<aside class="final"><h2>Try it now</h2><a class="btn big" href="/play/">Play BombSquad free</a></aside>
+</main>`
+  return page({
+    title: `${p.title} | ${NAME}`,
+    description: p.description,
+    urlPath: `/blogs/${p.slug}/`,
+    type: 'article',
+    body,
+    schema: [
+      {
+        '@context': 'https://schema.org',
+        '@type': 'BlogPosting',
+        headline: p.title,
+        description: p.description,
+        datePublished: p.date,
+        dateModified: p.updated || p.date,
+        author: { '@type': 'Organization', name: p.author, url: `${SITE}/` },
+        publisher: { '@type': 'Organization', name: NAME, logo: { '@type': 'ImageObject', url: `${SITE}/img/icon.png` } },
+        mainEntityOfPage: url,
+        image: `${SITE}/img/og.jpg`,
+      },
+      {
+        '@context': 'https://schema.org',
+        '@type': 'BreadcrumbList',
+        itemListElement: [
+          { '@type': 'ListItem', position: 1, name: 'Home', item: `${SITE}/` },
+          { '@type': 'ListItem', position: 2, name: 'Blog', item: `${SITE}/blogs/` },
+          { '@type': 'ListItem', position: 3, name: p.title, item: url },
+        ],
+      },
+    ],
+  })
+}
+
+function sitemap() {
+  const urls = [
+    ['/', posts[0]?.updated || posts[0]?.date],
+    ['/play/', null],
+    ['/blogs/', posts[0]?.updated || posts[0]?.date],
+    ...posts.map((p) => [`/blogs/${p.slug}/`, p.updated || p.date]),
+  ]
+  return `<?xml version="1.0" encoding="UTF-8"?>
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
+${urls.map(([u, d]) => `  <url><loc>${SITE}${u}</loc>${d ? `<lastmod>${d}</lastmod>` : ''}</url>`).join('\n')}
+</urlset>
+`
+}
+
+function feed() {
+  return `<?xml version="1.0" encoding="UTF-8"?>
+<rss version="2.0"><channel>
+<title>${NAME} Blog</title><link>${SITE}/blogs/</link><description>BombSquad guides and news</description>
+${posts.map((p) => `<item><title>${escapeHtml(p.title)}</title><link>${SITE}/blogs/${p.slug}/</link><guid>${SITE}/blogs/${p.slug}/</guid><pubDate>${new Date(`${p.date}T00:00:00Z`).toUTCString()}</pubDate><description>${escapeHtml(p.description)}</description></item>`).join('\n')}
+</channel></rss>
+`
+}
+
+const ROBOTS = `# Search engines and AI search crawlers are welcome.
+User-agent: *
+Allow: /
+Disallow: /api/
+
+Sitemap: ${SITE}/sitemap.xml
+`
+
+const NOT_FOUND = page({
+  title: `Page not found | ${NAME}`,
+  description: 'This page does not exist.',
+  urlPath: '/404',
+  body: `<main class="wrap final"><h1>Page not found</h1><p>This page blew up. Try the game instead.</p><a class="btn big" href="/play/">Play now</a></main>`,
+}).replace('index, follow', 'noindex')
+
+fs.rmSync(OUT, { recursive: true, force: true })
+fs.cpSync(path.join(HERE, 'public'), OUT, { recursive: true })
+write('index.html', landing())
+write('blogs/index.html', blogIndex())
+for (const p of posts) write(`blogs/${p.slug}/index.html`, postPage(p))
+write('sitemap.xml', sitemap())
+write('blogs/feed.xml', feed())
+write('robots.txt', ROBOTS)
+write('404.html', NOT_FOUND)
+console.log(`Built ${posts.length} posts into ${OUT}`)

@@ -26,6 +26,17 @@ jobs:
       - run: npm test
         working-directory: server
 
+  site:
+    name: Landing site tests
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm test
+        working-directory: site
+
   web:
     name: Build web client
     runs-on: ubuntu-24.04
@@ -90,7 +101,7 @@ jobs:
 
   deploy:
     name: Deploy to Oracle VM
-    needs: [server, web]
+    needs: [server, site, web]
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-24.04
     environment: production
@@ -118,3 +129,5 @@ jobs:
         run: |
           curl -fsS http://130.210.125.135/api/health
           curl -fsS -o /dev/null http://130.210.125.135/play/
+          code=$(curl -sS -o /dev/null -w '%{http_code}' -H 'Host: playbombsquad.com' http://130.210.125.135/)
+          echo "playbombsquad.com landing: $code"; [ "$code" = 200 ] || [ "$code" = 301 ]

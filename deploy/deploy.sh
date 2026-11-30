@@ -1,5 +1,5 @@
 #!/bin/bash
-# Deploys BombGang (game files, room server, nginx routes) to the A1 VM.
+# Deploys BombGang (game files, room server, landing site, nginx routes) to the A1 VM.
 # First run also sets up coturn, the firewall and the TURN secret.
 set -euo pipefail
 HERE="$(cd "$(dirname "$0")" && pwd)"
@@ -25,6 +25,14 @@ for f in BallisticaKit.data BallisticaKit.wasm BallisticaKit.js; do gzip -9 -k -
 chmod 755 "$STAGE"
 chmod 644 "$STAGE"/*
 "${RSYNC[@]}" "$STAGE/" "$VM:/var/www/bombgang/"
+
+# Landing page and blog for playbombsquad.com.
+SITE_OUT="$STAGE-site"
+OUT="$SITE_OUT" node "$ROOT/site/build.mjs"
+chmod -R a+rX "$SITE_OUT"
+"${SSH[@]}" 'sudo mkdir -p /var/www/playbombsquad /var/www/letsencrypt && sudo chown ubuntu:ubuntu /var/www/playbombsquad'
+"${RSYNC[@]}" "$SITE_OUT/" "$VM:/var/www/playbombsquad/"
+rm -rf "$SITE_OUT"
 
 "${SSH[@]}" 'bash -s' <<'REMOTE'
 set -euo pipefail
@@ -55,6 +63,29 @@ sudo cp $D/bombgang-server.service /etc/systemd/system/
 sudo cp $D/nginx-bombgang.conf /etc/nginx/snippets/bombgang.conf
 SITE=/etc/nginx/sites-enabled/portfolio
 grep -q 'snippets/bombgang.conf' $SITE || sudo sed -i '0,/server_name _;/s//server_name _;\n    include snippets\/bombgang.conf;/' $SITE
+# playbombsquad.com: HTTPS once the certificate exists. The certificate is
+# requested as soon as the domain points at this VM.
+DOMAIN=playbombsquad.com
+sudo cp $D/nginx-playbombsquad-site.inc /etc/nginx/snippets/playbombsquad-site.conf
+LIVE=/etc/letsencrypt/live/$DOMAIN
+if [ ! -f $LIVE/fullchain.pem ]; then
+  sudo cp $D/nginx-playbombsquad-http.conf /etc/nginx/sites-available/playbombsquad
+  sudo ln -sf /etc/nginx/sites-available/playbombsquad /etc/nginx/sites-enabled/playbombsquad
+  sudo nginx -t && sudo systemctl reload nginx
+  command -v certbot >/dev/null || sudo apt-get install -y -qq certbot >/dev/null
+  if [ "$(dig +short $DOMAIN A | tail -1)" = "$PUB" ] && [ "$(dig +short www.$DOMAIN A | tail -1)" = "$PUB" ]; then
+    sudo certbot certonly --webroot -w /var/www/letsencrypt -d $DOMAIN -d www.$DOMAIN \
+      --non-interactive --agree-tos --register-unsafely-without-email --keep-until-expiring \
+      --deploy-hook "systemctl reload nginx" || echo "certificate request failed"
+  else
+    echo "$DOMAIN does not point at $PUB yet; serving HTTP only"
+  fi
+fi
+if [ -f $LIVE/fullchain.pem ]; then
+  sudo cp $D/nginx-playbombsquad-https.conf /etc/nginx/sites-available/playbombsquad
+  sudo ln -sf /etc/nginx/sites-available/playbombsquad /etc/nginx/sites-enabled/playbombsquad
+fi
+
 sudo nginx -t
 sudo systemctl daemon-reload
 sudo systemctl enable --now bombgang-server coturn >/dev/null 2>&1
