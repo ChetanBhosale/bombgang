@@ -131,3 +131,5 @@ jobs:
           curl -fsS -o /dev/null http://130.210.125.135/play/
           code=$(curl -sS -o /dev/null -w '%{http_code}' -H 'Host: playbombsquad.com' http://130.210.125.135/)
           echo "playbombsquad.com landing: $code"; [ "$code" = 200 ] || [ "$code" = 301 ]
+          curl -fsS -m 15 https://playbombsquad.com/ | grep -q "Play BombSquad"
+          curl -fsS -m 15 -o /dev/null https://playbombsquad.com/play/

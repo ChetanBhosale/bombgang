@@ -68,7 +68,7 @@ grep -q 'snippets/bombgang.conf' $SITE || sudo sed -i '0,/server_name _;/s//serv
 DOMAIN=playbombsquad.com
 sudo cp $D/nginx-playbombsquad-site.inc /etc/nginx/snippets/playbombsquad-site.conf
 LIVE=/etc/letsencrypt/live/$DOMAIN
-if [ ! -f $LIVE/fullchain.pem ]; then
+if ! sudo test -f $LIVE/fullchain.pem; then
   sudo cp $D/nginx-playbombsquad-http.conf /etc/nginx/sites-available/playbombsquad
   sudo ln -sf /etc/nginx/sites-available/playbombsquad /etc/nginx/sites-enabled/playbombsquad
   sudo nginx -t && sudo systemctl reload nginx
@@ -81,7 +81,7 @@ if [ ! -f $LIVE/fullchain.pem ]; then
     echo "$DOMAIN does not point at $PUB yet; serving HTTP only"
   fi
 fi
-if [ -f $LIVE/fullchain.pem ]; then
+if sudo test -f $LIVE/fullchain.pem; then
   sudo cp $D/nginx-playbombsquad-https.conf /etc/nginx/sites-available/playbombsquad
   sudo ln -sf /etc/nginx/sites-available/playbombsquad /etc/nginx/sites-enabled/playbombsquad
 fi
