@@ -94,3 +94,14 @@ test('build: listicle posts carry FAQPage, ItemList, cover image and llms-full',
 test('markdown: a stray table row becomes a paragraph instead of hanging', () => {
   assert.match(markdownToHtml('| not a table |'), /<p>\| not a table \|<\/p>/)
 })
+
+test('build: homepage Organization is referenced by WebSite and VideoGame', () => {
+  const out = fs.mkdtempSync(path.join(os.tmpdir(), 'site-'))
+  execFileSync('node', [path.join(SITE, 'build.mjs')], { env: { ...process.env, OUT: out } })
+  const html = fs.readFileSync(path.join(out, 'index.html'), 'utf8')
+  const nodes = [...html.matchAll(/<script type="application\/ld\+json">(.*?)<\/script>/g)].map((m) => JSON.parse(m[1]))
+  const org = nodes.find((n) => n['@type'] === 'Organization')
+  assert.equal(org['@id'], 'https://playbombsquad.com/#organization')
+  assert.ok(org.logo.url.endsWith('/img/icon.png'))
+  for (const type of ['WebSite', 'VideoGame']) assert.equal(nodes.find((n) => n['@type'] === type).publisher['@id'], org['@id'])
+})

@@ -26,6 +26,19 @@ const posts = fs
 const fmtDate = (d) =>
   new Date(`${d}T00:00:00Z`).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' })
 
+const ORG_ID = `${SITE}/#organization`
+const ORG_REF = { '@id': ORG_ID }
+const ORGANIZATION = {
+  '@context': 'https://schema.org',
+  '@type': 'Organization',
+  '@id': ORG_ID,
+  name: NAME,
+  url: `${SITE}/`,
+  logo: { '@type': 'ImageObject', url: `${SITE}/img/icon.png` },
+  description: 'BombGang runs BombSquad in the web browser so friends can play together online for free, with no download.',
+  sameAs: ['https://github.com/ChetanBhosale/bombgang'],
+}
+
 const ld = (obj) => `<script type="application/ld+json">${JSON.stringify(obj).replace(/</g, '\\u003c')}</script>`
 
 function page({ title, description, urlPath, body, schema = [], ogImage = '/img/og.jpg', type = 'website', lang = 'en', alternates = [] }) {
@@ -195,12 +208,14 @@ ${latest.length ? `<section class="band"><div class="wrap">
     urlPath: '/',
     body,
     schema: [
+      ORGANIZATION,
       {
         '@context': 'https://schema.org',
         '@type': 'WebSite',
         name: NAME,
         alternateName: 'Play BombSquad',
         url: `${SITE}/`,
+        publisher: ORG_REF,
       },
       {
         '@context': 'https://schema.org',
@@ -217,6 +232,7 @@ ${latest.length ? `<section class="band"><div class="wrap">
         operatingSystem: 'Windows, macOS, Linux, ChromeOS',
         playMode: ['MultiPlayer', 'SinglePlayer'],
         numberOfPlayers: { '@type': 'QuantitativeValue', minValue: 1, maxValue: 8 },
+        publisher: ORG_REF,
         offers: { '@type': 'Offer', price: '0', priceCurrency: 'USD', availability: 'https://schema.org/InStock' },
       },
       {
@@ -316,7 +332,7 @@ ${markdownToHtml(p.body)}
         datePublished: p.date,
         dateModified: p.updated || p.date,
         author: { '@type': 'Organization', name: p.author, url: `${SITE}/` },
-        publisher: { '@type': 'Organization', name: NAME, logo: { '@type': 'ImageObject', url: `${SITE}/img/icon.png` } },
+        publisher: { '@type': 'Organization', '@id': ORG_ID, name: NAME, logo: { '@type': 'ImageObject', url: `${SITE}/img/icon.png` } },
         mainEntityOfPage: url,
         image: `${SITE}${cover(p)}`,
       },
