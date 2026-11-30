@@ -12,6 +12,28 @@ function inline(s) {
     .replace(/\[([^\]]+)\]\(([^)\s]+)\)/g, (_, text, href) => `<a href="${href}">${text}</a>`)
 }
 
+/** Heading text to a URL anchor. */
+export function slugify(s) {
+  return String(s).toLowerCase().replace(/[`*]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '')
+}
+
+/** Question and answer pairs from the `## Frequently asked questions` section (### per question). */
+export function extractFaq(md) {
+  const sec = md.split(/^## /m).find((s) => /^Frequently asked questions/i.test(s))
+  if (!sec) return []
+  return sec.split(/^### /m).slice(1).map((q) => {
+    const [head, ...rest] = q.split('\n')
+    return [head.trim(), plain(rest.join(' ').trim())]
+  }).filter(([q, a]) => q && a)
+}
+
+/** Ranked entries from headings like `### 1. Name`. */
+export function extractRanked(md) {
+  return [...md.matchAll(/^### (\d+)\.\s+(.+)$/gm)].map((m) => plain(m[2]))
+}
+
+const plain = (s) => s.replace(/\[([^\]]+)\]\([^)]+\)/g, '$1').replace(/[*`]/g, '').replace(/\s+/g, ' ').trim()
+
 const cells = (row) => row.trim().replace(/^\||\|$/g, '').split('|').map((c) => c.trim())
 
 /** Converts the Markdown used in posts: headings, paragraphs, lists, tables, quotes. */
@@ -24,7 +46,13 @@ export function markdownToHtml(md) {
     if (!line.trim()) { i++; continue }
     const h = line.match(/^(#{2,4})\s+(.*)$/)
     if (h) {
-      out.push(`<h${h[1].length}>${inline(h[2])}</h${h[1].length}>`)
+      out.push(`<h${h[1].length} id="${slugify(h[2])}">${inline(h[2])}</h${h[1].length}>`)
+      i++
+      continue
+    }
+    const img = line.match(/^!\[([^\]]*)\]\(([^)\s]+)\)\s*$/)
+    if (img) {
+      out.push(`<figure><img src="${escapeHtml(img[2])}" alt="${escapeHtml(img[1])}" loading="lazy" width="1280" height="720"><figcaption>${inline(img[1])}</figcaption></figure>`)
       i++
       continue
     }
@@ -59,7 +87,7 @@ export function markdownToHtml(md) {
       continue
     }
     const para = []
-    while (i < lines.length && lines[i].trim() && !/^(#{2,4}\s|\||>|\s*([-*]|\d+\.)\s)/.test(lines[i])) para.push(lines[i++])
+    while (i < lines.length && lines[i].trim() && !/^(#{2,4}\s|\||>|!\[|\s*([-*]|\d+\.)\s)/.test(lines[i])) para.push(lines[i++])
     out.push(`<p>${inline(para.join(' '))}</p>`)
   }
   return out.join('\n')

@@ -119,3 +119,9 @@ kbd { display: inline-block; min-width: 30px; text-align: center; padding: 2px 8
   .steps { grid-template-columns: 1fr; }
   .btn.big { font-size: 26px; padding: 14px 30px; }
 }
+
+.article img.cover { width: 100%; border-radius: var(--radius); margin: 18px 0 8px; }
+.article figure { margin: 24px 0; }
+.article figure img { width: 100%; border-radius: 14px; border: 3px solid var(--panel); }
+.article figcaption { color: var(--muted); font-size: 14px; margin-top: 8px; }
+.card img { width: 100%; aspect-ratio: 1200 / 630; object-fit: cover; border-radius: 12px; margin-bottom: 12px; }

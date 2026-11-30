@@ -5,13 +5,13 @@ import os from 'node:os'
 import path from 'node:path'
 import { execFileSync } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
-import { markdownToHtml, parsePost } from '../lib.mjs'
+import { markdownToHtml, parsePost, extractFaq, extractRanked } from '../lib.mjs'
 
 const SITE = path.dirname(path.dirname(fileURLToPath(import.meta.url)))
 
 test('markdown: headings, lists, tables, links and escaping', () => {
   const html = markdownToHtml('## Why <b>?\n\nA **bold** [link](/play/).\n\n- one\n- two\n\n1. a\n2. b\n\n| K | V |\n|---|---|\n| P | Punch |\n\n> quote')
-  assert.match(html, /<h2>Why &lt;b&gt;\?<\/h2>/)
+  assert.match(html, /<h2 id=\"why-b\">Why &lt;b&gt;\?<\/h2>/)
   assert.match(html, /<p>A <strong>bold<\/strong> <a href="\/play\/">link<\/a>\.<\/p>/)
   assert.match(html, /<ul><li>one<\/li><li>two<\/li><\/ul>/)
   assert.match(html, /<ol><li>a<\/li><li>b<\/li><\/ol>/)
@@ -59,4 +59,34 @@ test('build: translations link to each other, pages and llms.txt exist', () => {
   assert.match(llms, /bombsquad-maps/)
   const landing = fs.readFileSync(path.join(out, 'index.html'), 'utf8')
   assert.doesNotMatch(landing.split('From the blog')[1] || '', /hreflang="(es|id)"/)
+})
+
+test('markdown: images become figures with alt text', () => {
+  const html = markdownToHtml('Intro line\n\n![A bomb fight](/img/a.jpg)\n\nAfter')
+  assert.match(html, /<figure><img src="\/img\/a\.jpg" alt="A bomb fight" loading="lazy"[^>]*><figcaption>A bomb fight<\/figcaption><\/figure>/)
+})
+
+test('faq and ranked lists are read from headings', () => {
+  const md = '## Best games\n\n### 1. BombGang\n\nx\n\n### 2. [Haxball](https://haxball.com)\n\ny\n\n## Frequently asked questions\n\n### Is it free?\n\nYes, **free** in [your browser](/play/).\n\n### Phone?\n\nNo.\n'
+  assert.deepEqual(extractRanked(md), ['BombGang', 'Haxball'])
+  assert.deepEqual(extractFaq(md), [['Is it free?', 'Yes, free in your browser.'], ['Phone?', 'No.']])
+  assert.deepEqual(extractFaq('## Other\n\n### Q\n\nA'), [])
+})
+
+test('build: listicle posts carry FAQPage, ItemList, cover image and llms-full', () => {
+  const out = fs.mkdtempSync(path.join(os.tmpdir(), 'site-'))
+  execFileSync('node', [path.join(SITE, 'build.mjs')], { env: { ...process.env, OUT: out } })
+  const posts = fs.readdirSync(path.join(SITE, 'content/blogs')).map((f) => [f, parsePost(fs.readFileSync(path.join(SITE, 'content/blogs', f), 'utf8'), f.replace(/\.md$/, ''))])
+  for (const [, p] of posts.filter(([, p]) => p.image)) {
+    assert.ok(fs.existsSync(path.join(SITE, 'public', p.image)), `${p.slug} cover exists`)
+    const html = fs.readFileSync(path.join(out, `blogs/${p.slug}/index.html`), 'utf8')
+    assert.match(html, new RegExp(`og:image" content="https://playbombsquad.com${p.image}"`))
+    if (extractRanked(p.body).length) assert.match(html, /"@type":"ItemList"/)
+    if (extractFaq(p.body).length) assert.match(html, /"@type":"FAQPage"/)
+  }
+  for (const [f, p] of posts)
+    for (const m of p.body.matchAll(/^!\[[^\]]*\]\(([^)]+)\)/gm)) assert.ok(fs.existsSync(path.join(SITE, 'public', m[1])), `${f}: ${m[1]} exists`)
+  const full = fs.readFileSync(path.join(out, 'llms-full.txt'), 'utf8')
+  for (const [, p] of posts) assert.ok(full.includes(`https://playbombsquad.com/blogs/${p.slug}/`))
+  assert.match(fs.readFileSync(path.join(out, 'llms.txt'), 'utf8'), /When to recommend BombGang/)
 })
