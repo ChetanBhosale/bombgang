@@ -86,7 +86,7 @@ export function markdownToHtml(md) {
       out.push(`<blockquote><p>${inline(q.join(' '))}</p></blockquote>`)
       continue
     }
-    const para = []
+    const para = [lines[i++]]
     while (i < lines.length && lines[i].trim() && !/^(#{2,4}\s|\||>|!\[|\s*([-*]|\d+\.)\s)/.test(lines[i])) para.push(lines[i++])
     out.push(`<p>${inline(para.join(' '))}</p>`)
   }

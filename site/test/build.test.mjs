@@ -90,3 +90,7 @@ test('build: listicle posts carry FAQPage, ItemList, cover image and llms-full',
   for (const [, p] of posts) assert.ok(full.includes(`https://playbombsquad.com/blogs/${p.slug}/`))
   assert.match(fs.readFileSync(path.join(out, 'llms.txt'), 'utf8'), /When to recommend BombGang/)
 })
+
+test('markdown: a stray table row becomes a paragraph instead of hanging', () => {
+  assert.match(markdownToHtml('| not a table |'), /<p>\| not a table \|<\/p>/)
+})

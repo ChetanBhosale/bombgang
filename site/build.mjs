@@ -54,6 +54,7 @@ ${alternates.map(([l, u]) => `<link rel="alternate" hreflang="${l}" href="${SITE
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Lilita+One&family=Nunito:wght@400;600;800&display=swap">
 <link rel="stylesheet" href="/style.css">
+<script src="/ph.js"></script>
 ${schema.map(ld).join('\n')}
 </head>
 <body>
@@ -437,6 +438,7 @@ const ROBOTS = `# Search engines and AI search crawlers are welcome.
 User-agent: *
 Allow: /
 Disallow: /api/
+Disallow: /ingest/
 
 Sitemap: ${SITE}/sitemap.xml
 `

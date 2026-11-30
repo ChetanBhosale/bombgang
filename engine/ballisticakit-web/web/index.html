@@ -6,6 +6,8 @@
 <meta name="description" content="Play BombSquad free in your browser. Create a room, send the link and fight your friends with up to 8 players.">
 <link rel="canonical" href="https://playbombsquad.com/play/">
 <link rel="icon" href="/img/icon.png">
+<script src="/ph.js"></script>
+<script>window.bgTrack = window.bgTrack || function () {};</script>
 <script src="peerjs.min.js"></script>
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
 <style>
@@ -92,11 +94,14 @@ var overlay = document.getElementById('loading-overlay');
 var canvasEl = document.getElementById('canvas');
 
 canvasEl.addEventListener('webglcontextlost', function(e) {
+  window.bgTrack('webgl_context_lost');
   alert('WebGL context lost. Reload the page.'); e.preventDefault();
 }, false);
 
 var PARTS = ['BallisticaKit.data'];
 var TOTAL_SIZE = 174122348;
+
+var loadStart = performance.now(), downloadMs = 0;
 
 async function loadDataParts() {
   var chunks = [], loaded = 0;
@@ -126,6 +131,7 @@ async function loadDataParts() {
 
 async function startGame() {
   var dataBuffer = await loadDataParts();
+  downloadMs = performance.now() - loadStart;
   statusEl.textContent = 'Starting engine...';
   progressBar.style.width = '90%';
 
@@ -150,6 +156,11 @@ async function startGame() {
       statusEl.textContent = '';
       clearInterval(_spinnerInterval);
       setTimeout(function() { overlay.classList.add('hidden'); }, 300);
+      window.bgTrack('game_loaded', {
+        load_seconds: Math.round((performance.now() - loadStart) / 100) / 10,
+        download_seconds: Math.round(downloadMs / 100) / 10,
+        from_room_link: !!window._bgRoomFromUrl
+      });
       // Start web gamepad host after a short delay.
       setTimeout(function() {
         if (window._startGamepadHost) window._startGamepadHost();
@@ -192,7 +203,8 @@ async function startGame() {
   document.body.appendChild(script);
 }
 
-startGame();
+window.bgTrack('game_load_started', { from_room_link: /[?&]room=/.test(location.search) });
+startGame().catch(function(e) { window.bgTrack('game_load_failed', { error: String(e && e.message || e) }); throw e; });
 
 // =====================================================
 // BombGang server (room codes + signaling) and ICE config.
@@ -554,7 +566,11 @@ startGame();
   // Join outcomes go to the server logs so failures can be traced.
   var JOIN_EVENTS = { ok: 'join_ok', 'not-found': 'join_not_found', full: 'join_full', network: 'join_network', timeout: 'join_timeout' };
   var lastJoinCode = '';
+  var joinVia = '';
+  var roomSince = 0;
+  var lastPlayers = 0;
   window.bgReport = function(event, detail) {
+    window.bgTrack(event, { room_code: (room && room.code) || lastJoinCode, detail: detail || '', join_via: joinVia });
     try {
       fetch(window.BG_API + '/events', {
         method: 'POST', headers: { 'Content-Type': 'application/json' }, keepalive: true,
@@ -587,6 +603,7 @@ startGame();
     var btn = document.getElementById('room-copy');
     var done = function() {
       btn.textContent = 'Copied!';
+      window.bgTrack('invite_link_copied', { room_code: room && room.code });
       setTimeout(function() { btn.textContent = 'Copy invite link'; }, 1500);
     };
     if (navigator.clipboard) navigator.clipboard.writeText(link).then(done, function() { prompt('Invite link:', link); });
@@ -598,12 +615,19 @@ startGame();
     api('POST', '/rooms', info).then(function(r) {
       if (!r || r.status !== 200) throw new Error('create failed');
       room = { code: r.body.code, host: true, max: r.body.max };
+      roomSince = Date.now(); lastPlayers = 1;
+      window.bgTrack('room_created', { room_code: room.code, game: info.game, teams: info.teams, max_players: info.max, public: info.public });
       window._bgMaxJoiners = room.max - 1;
       window.startP2PHost(function() { showBar(); }, 'bombgang-' + room.code);
       beatTimer = setInterval(function() {
         if (!room) return;
-        api('POST', '/rooms/' + room.code + '/beat', { players: window.p2pPlayerCount() + 1 })
+        var players = window.p2pPlayerCount() + 1;
+        api('POST', '/rooms/' + room.code + '/beat', { players: players })
           .catch(function() {});
+        if (players !== lastPlayers) {
+          window.bgTrack('room_players_changed', { room_code: room.code, players: players, previous: lastPlayers, max_players: room.max });
+          lastPlayers = players;
+        }
         showBar();
       }, 5000);
     }).catch(function(e) {
@@ -616,12 +640,14 @@ startGame();
   window.bgJoinRoom = function(code) {
     window.bgLeaveRoom();
     lastJoinCode = String(code || '').toUpperCase();
+    joinVia = lastJoinCode === urlRoomCode ? 'link' : 'code';
     api('GET', '/rooms/' + encodeURIComponent(code)).then(function(r) {
       if (!r || r.status === 404) return setResult('not-found');
       if (r.body.full) return setResult('full');
       window.joinP2P('bombgang-' + r.body.code, function(ok, why) {
         if (ok) {
           room = { code: r.body.code, host: false, max: r.body.max };
+          roomSince = Date.now();
           showBar();
           setResult('ok');
         } else {
@@ -633,11 +659,13 @@ startGame();
 
   window.bgJoinGlobal = function() {
     window.bgLeaveRoom();
+    joinVia = 'global';
     api('GET', '/rooms/pick').then(function(r) {
-      if (!r || !r.body) return setResult('create');
+      if (!r || !r.body) { window.bgTrack('join_global_empty'); return setResult('create'); }
       window.joinP2P('bombgang-' + r.body.code, function(ok) {
         if (ok) {
           room = { code: r.body.code, host: false, max: r.body.max };
+          roomSince = Date.now();
           showBar();
           setResult('ok');
         } else {
@@ -648,6 +676,7 @@ startGame();
   };
 
   window.bgLeaveRoom = function() {
+    if (room) window.bgTrack('room_left', { room_code: room.code, was_host: room.host, minutes_in_room: Math.round((Date.now() - roomSince) / 6000) / 10 });
     if (beatTimer) { clearInterval(beatTimer); beatTimer = null; }
     if (room && room.host) api('DELETE', '/rooms/' + room.code).catch(function() {});
     room = null;
@@ -665,6 +694,7 @@ startGame();
   var params = new URLSearchParams(window.location.search);
   var urlRoom = params.get('room');
   if (urlRoom) window._bgRoomFromUrl = urlRoom.trim().toUpperCase();
+  var urlRoomCode = window._bgRoomFromUrl || '';
 
   // Paste into the focused game text box. The game ignores text while Cmd or
   // Ctrl is held, so it is sent once the modifier comes up.

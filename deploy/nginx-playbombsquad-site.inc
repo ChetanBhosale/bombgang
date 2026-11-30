@@ -14,4 +14,17 @@ location ~* ^/(img/|style\.css) {
 }
 location = /blogs { return 301 /blogs/; }
 
+# PostHog analytics through our own domain, so ad blockers do not drop events.
+location ^~ /ingest/static/ {
+    proxy_pass https://us-assets.i.posthog.com/static/;
+    proxy_set_header Host us-assets.i.posthog.com;
+    proxy_ssl_server_name on;
+}
+location ^~ /ingest/ {
+    proxy_pass https://us.i.posthog.com/;
+    proxy_set_header Host us.i.posthog.com;
+    proxy_ssl_server_name on;
+    client_max_body_size 20m;
+}
+
 include snippets/bombgang.conf;
