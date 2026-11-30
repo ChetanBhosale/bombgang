@@ -89,8 +89,10 @@ const MODES = [
 ]
 
 const FAQ = [
-  ['Is BombGang free to play?', 'Yes. BombGang is free and runs in your browser. There is nothing to install and you do not need an account.'],
-  ['Can I play BombSquad online with my friends?', 'Yes. Click Play, then Create Room. You get a six letter room code and an invite link. Send the link to your friends and they join your match straight from their browser.'],
+  ['Can you play BombSquad online?', 'Yes. On playbombsquad.com you play BombSquad online multiplayer in your browser. Create a room, share the invite link, and friends anywhere can join your match.'],
+  ['Can I play BombSquad on PC without downloading it?', 'Yes. BombGang runs in Chrome or Edge on a Windows PC or a Mac, so there is no download, no installer and no Android emulator.'],
+  ['Is BombSquad free on PC?', 'Yes, in your browser. BombGang is free and runs in your browser. There is nothing to install and you do not need an account.'],
+  ['How do I invite friends in BombSquad?', 'Yes. Click Play, then Create Room. You get a six letter room code and an invite link. Send the link to your friends and they join your match straight from their browser.'],
   ['Do I need to download anything?', 'No. The game runs in Chrome or Edge on a computer. The first load downloads about 70 MB of game files, and the browser keeps them for next time.'],
   ['How many players can join one room?', 'A room holds 2 to 8 players. The host picks the limit when creating the room.'],
   ['What are the keyboard controls?', 'Move with W A S D, jump with Space, punch with P, throw a bomb with O and grab with I. Hold any key to run.'],
@@ -110,8 +112,8 @@ function landing() {
 <section class="hero">
   <div class="wrap hero-grid">
     <div>
-      <p class="eyebrow">Free · No download · Up to 8 players</p>
-      <h1>Play BombSquad online in your browser</h1>
+      <p class="eyebrow">Free · Online multiplayer · No download</p>
+      <h1>Play BombSquad online with friends, free in your browser</h1>
       <p class="lead">${NAME} is BombSquad in your browser. Throw bombs, punch, grab and toss your friends off the map in 13 party game modes. Create a room, send the link, and your friends join in seconds. It is free and nothing needs to be installed.</p>
       <div class="cta"><a class="btn big" href="/play/">Play now</a><a class="btn ghost" href="#how">How to play with friends</a></div>
     </div>
@@ -169,7 +171,7 @@ function landing() {
 </section>
 
 <section class="wrap faq">
-  <h2>Frequently asked questions</h2>
+  <h2>BombSquad online: frequently asked questions</h2>
   ${FAQ.map(([q, a]) => `<details><summary>${q}</summary><p>${a}</p></details>`).join('\n  ')}
 </section>
 
@@ -186,8 +188,8 @@ ${latest.length ? `<section class="band"><div class="wrap">
 </main>`
 
   return page({
-    title: 'Play BombSquad Online Free in Your Browser | BombGang',
-    description: 'Play BombSquad online for free in your browser. Create a room, send the link and fight your friends in 13 game modes with up to 8 players. No download.',
+    title: 'BombSquad Online: Free Multiplayer in Your Browser | BombGang',
+    description: 'Play BombSquad online multiplayer for free in your browser on PC or Mac. Create a room, send the link and fight up to 7 friends in 13 game modes. No download.',
     urlPath: '/',
     body,
     schema: [

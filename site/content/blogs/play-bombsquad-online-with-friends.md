@@ -1,5 +1,5 @@
 ---
-title: How to Play BombSquad Online With Friends in Your Browser
+title: How to Play BombSquad Online With Friends (Browser Guide)
 description: Step by step guide to creating a BombSquad room in your browser, sending the invite link and fighting your friends. No download needed.
 date: 2026-11-30
 ---
@@ -27,7 +27,7 @@ A bar at the bottom of the screen now shows your six letter room code, how many 
 | Who can join | Only with code, or Anyone | Anyone puts your room in Join Global |
 | Bots | When you are alone, or Off | Bots fight you until a friend joins |
 
-## How do my friends join?
+## How do I invite friends in BombSquad?
 
 Send them the invite link. When they open it, the game loads and joins your room on its own. If they already have the game open, they can click **Play**, then **Join Room**, type the six letter code and press Enter.
 
