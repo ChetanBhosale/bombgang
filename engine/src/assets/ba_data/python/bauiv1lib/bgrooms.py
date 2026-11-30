@@ -127,8 +127,38 @@ def game_display_name(type_name: str) -> bui.Lstr:
     return cls.get_display_string()
 
 
+class _NameWait:
+    """Runs a room action once the page has a player name."""
+
+    _active: _NameWait | None = None
+
+    def __init__(self, then: Callable[[], None]) -> None:
+        _NameWait._active = self
+        self._then = then
+        self._timer = bui.AppTimer(0.25, self._poll, repeat=True)
+
+    def _poll(self) -> None:
+        if _js_val('window.bgHasName() ? "1" : ""'):
+            self._timer = None
+            _NameWait._active = None
+            self._then()
+
+
+def _with_name(then: Callable[[], None]) -> None:
+    """Ask for a player name on the page first if none is saved yet."""
+    if _js_val('window.bgHasName() ? "1" : ""'):
+        then()
+        return
+    _js('window.bgAskName();')
+    _NameWait(then)
+
+
 def start_room(settings: RoomSettings) -> None:
     """Start the host session for a room and open it to joiners."""
+    _with_name(lambda: _start_room(settings))
+
+
+def _start_room(settings: RoomSettings) -> None:
     cfg = bui.app.config
     if settings.teams:
         playlists_key = 'Team Tournament Playlists'
@@ -166,6 +196,10 @@ def join_room(code: str, on_fail: Callable[[str], None] | None = None) -> None:
     if not code:
         bui.screenmessage('Enter a room code.', color=(1, 0.3, 0.3))
         return
+    _with_name(lambda: _join_room(code, on_fail))
+
+
+def _join_room(code: str, on_fail: Callable[[str], None] | None) -> None:
     bui.screenmessage(f'Joining room {code}...', color=(1, 1, 0.3))
     _js(f'window.bgJoinRoom({json.dumps(code)});')
     _JoinPoller(on_fail)
@@ -173,6 +207,10 @@ def join_room(code: str, on_fail: Callable[[str], None] | None = None) -> None:
 
 def join_global() -> None:
     """Join any public room with space, or create a public room."""
+    _with_name(_join_global)
+
+
+def _join_global() -> None:
     bui.screenmessage('Finding a match...', color=(1, 1, 0.3))
     _js('window.bgJoinGlobal();')
     _JoinPoller(None, global_mode=True)

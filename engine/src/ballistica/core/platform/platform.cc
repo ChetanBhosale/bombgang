@@ -136,7 +136,9 @@ void Platform::PostInit() {
   // Hmm; we seem to get some funky invalid utf8 out of
   // this sometimes (mainly on windows). Should look into that
   // more closely or at least log it somewhere.
-  device_name_ = Utils::GetValidUTF8(DoGetDeviceName().c_str(), "dn");
+  device_name_ = device_name_override_.empty()
+                     ? Utils::GetValidUTF8(DoGetDeviceName().c_str(), "dn")
+                     : device_name_override_;
   device_description_ =
       Utils::GetValidUTF8(DoGetDeviceDescription().c_str(), "fc");
   ran_base_post_init_ = true;
@@ -481,6 +483,11 @@ auto Platform::GetLocaleTag() -> std::string {
 auto Platform::GetDeviceName() -> std::string {
   assert(ran_base_post_init_);
   return device_name_;
+}
+
+void Platform::SetDeviceName(const std::string& name) {
+  device_name_override_ = Utils::GetValidUTF8(name.c_str(), "sdn");
+  device_name_ = device_name_override_;
 }
 
 auto Platform::GetDeviceDescription() -> std::string {

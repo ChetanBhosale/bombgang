@@ -155,6 +155,9 @@ class Platform {
   /// results, etc.
   auto GetDeviceName() -> std::string;
 
+  /// Replace the device name, which is the player name for guests.
+  void SetDeviceName(const std::string& name);
+
   /// Return a general identifier for the hardware device.
   auto GetDeviceDescription() -> std::string;
 
@@ -490,6 +493,7 @@ class Platform {
   bool ran_base_post_init_{};
   millisecs_t start_time_millisecs_{};
   std::string device_name_;
+  std::string device_name_override_;
   std::string device_description_;
   std::string legacy_device_uuid_;
   std::string cache_dir_;
