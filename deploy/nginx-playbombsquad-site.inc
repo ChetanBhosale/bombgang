@@ -8,9 +8,11 @@ location /.well-known/acme-challenge/ { root /var/www/letsencrypt; }
 location / {
     try_files $uri $uri/ =404;
     add_header Cache-Control "public, max-age=300";
+    include snippets/bombgang-security-headers.conf;
 }
 location ~* ^/(img/|style\.css) {
     add_header Cache-Control "public, max-age=86400";
+    include snippets/bombgang-security-headers.conf;
 }
 location = /blogs { return 301 /blogs/; }
 
@@ -25,6 +27,7 @@ location ^~ /ingest/ {
     proxy_set_header Host us.i.posthog.com;
     proxy_ssl_server_name on;
     client_max_body_size 20m;
+    limit_req zone=bg_ingest burst=100 nodelay;
 }
 
 include snippets/bombgang.conf;

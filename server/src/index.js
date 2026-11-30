@@ -1,8 +1,10 @@
 // BombGang server: room codes, public room list and PeerJS signaling.
 import http from 'node:http'
+import fs from 'node:fs'
+import path from 'node:path'
 import express from 'express'
 import { ExpressPeerServer } from 'peer'
-import { Rooms, publicView } from './rooms.js'
+import { Rooms, publicView, normalizeCode } from './rooms.js'
 import { turnCredentials } from './turn.js'
 import { log } from './log.js'
 import { Metrics } from './metrics.js'
@@ -12,6 +14,7 @@ const HOST = process.env.HOST || '127.0.0.1'
 const CREATE_LIMIT_PER_MIN = 20
 const TURN_SECRET = process.env.TURN_SECRET
 const TURN_URLS = (process.env.TURN_URLS || '').split(',').filter(Boolean)
+const STATE_FILE = process.env.STATE_DIRECTORY ? path.join(process.env.STATE_DIRECTORY, 'rooms.json') : ''
 
 const app = express()
 const server = http.createServer(app)
@@ -102,8 +105,20 @@ app.get('/api/rooms/:code', (req, res) => {
   res.json({ ...publicView(room), full: room.players >= room.max })
 })
 
+// A heartbeat for a room the server forgot (restart, deploy) brings it back,
+// as long as its host is still connected to signaling under that code.
 app.post('/api/rooms/:code/beat', (req, res) => {
-  const room = rooms.beat(req.params.code, req.body?.players)
+  const body = req.body || {}
+  let room = rooms.beat(req.params.code, body.players)
+  if (!room && rooms.isHostOnline(normalizeCode(req.params.code)) && allowCreate(req.ip)) {
+    room = rooms.restore(req.params.code, { isPublic: body.public, game: body.game, teams: body.teams, max: body.max })
+    if (room) {
+      room.createdAt = Date.now()
+      rooms.beat(room.code, body.players)
+      metrics.inc('bombgang_rooms_restored_total')
+      log.info('room_restored', { code: room.code, public: room.isPublic, players: room.players, ip: req.ip })
+    }
+  }
   if (!room) return res.status(404).json({ error: 'not-found' })
   res.json(publicView(room))
 })
@@ -118,7 +133,10 @@ app.post('/api/events', (req, res) => {
   res.sendStatus(204)
 })
 
-app.get('/api/metrics', (_req, res) => {
+const isLoopback = (ip) => ip === '127.0.0.1' || ip === '::1' || ip === '::ffff:127.0.0.1'
+
+app.get('/api/metrics', (req, res) => {
+  if (!isLoopback(req.ip)) return res.sendStatus(404)
   const all = [...rooms.rooms.values()]
   res.type('text/plain').send(metrics.render({
     bombgang_rooms_open: all.length,
@@ -149,7 +167,44 @@ peerServer.on('disconnect', (client) => {
 })
 app.use('/peerjs', peerServer)
 
-setInterval(() => rooms.sweep(), 10_000).unref()
+function pruneCreateLimits() {
+  const cutoff = Date.now() - 60_000
+  for (const [ip, hits] of createsByIp) if (!hits.some((t) => t > cutoff)) createsByIp.delete(ip)
+}
+
+function loadState() {
+  if (!STATE_FILE) return
+  try {
+    const n = rooms.load(JSON.parse(fs.readFileSync(STATE_FILE, 'utf8')))
+    rooms.sweep()
+    log.info('state_loaded', { rooms: n, kept: rooms.rooms.size })
+  } catch (e) {
+    if (e.code !== 'ENOENT') log.warn('state_load_failed', { message: e.message })
+  }
+}
+
+function saveState() {
+  if (!STATE_FILE) return
+  try {
+    const tmp = STATE_FILE + '.tmp'
+    fs.writeFileSync(tmp, JSON.stringify(rooms.snapshot()))
+    fs.renameSync(tmp, STATE_FILE)
+  } catch (e) {
+    log.warn('state_save_failed', { message: e.message })
+  }
+}
+
+function shutdown(signal) {
+  saveState()
+  log.info('stopping', { signal, rooms: rooms.rooms.size })
+  process.exit(0)
+}
+
+loadState()
+setInterval(() => { rooms.sweep(); pruneCreateLimits() }, 10_000).unref()
+setInterval(saveState, 30_000).unref()
+process.on('SIGTERM', () => shutdown('SIGTERM'))
+process.on('SIGINT', () => shutdown('SIGINT'))
 process.on('uncaughtException', (e) => log.error('uncaught', { message: e.message, stack: e.stack }))
 process.on('unhandledRejection', (e) => log.error('unhandled_rejection', { message: String(e?.message || e) }))
 server.listen(PORT, HOST, () => log.info('started', { host: HOST, port: PORT }))

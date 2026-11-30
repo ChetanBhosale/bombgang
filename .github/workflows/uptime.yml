@@ -23,3 +23,18 @@ jobs:
           curl -fsS -m 15 -o /dev/null https://playbombsquad.com/sitemap.xml
           days=$(( ($(date -d "$(echo | openssl s_client -connect playbombsquad.com:443 -servername playbombsquad.com 2>/dev/null | openssl x509 -noout -enddate | cut -d= -f2)" +%s) - $(date +%s)) / 86400 ))
           echo "certificate expires in $days days"; [ "$days" -gt 14 ]
+      - name: Room create, lookup and close
+        run: |
+          set -e
+          API=https://playbombsquad.com/api
+          code=$(curl -fsS -m 15 -X POST -H 'Content-Type: application/json' -d '{"public":false,"game":"uptime","max":2}' $API/rooms | jq -r .code)
+          [ ${#code} = 6 ] || { echo "bad code '$code'"; exit 1; }
+          curl -fsS -m 15 $API/rooms/$code | jq -e '.code == "'$code'"' >/dev/null
+          curl -fsS -m 15 -X DELETE -o /dev/null $API/rooms/$code
+          echo "room $code ok"
+      - name: TURN over TLS and private metrics
+        run: |
+          set -e
+          echo | openssl s_client -connect playbombsquad.com:5349 -servername playbombsquad.com 2>/dev/null | grep -q "BEGIN CERTIFICATE"
+          [ "$(curl -s -o /dev/null -w '%{http_code}' -m 15 https://playbombsquad.com/api/metrics)" = 404 ]
+          curl -fsSI -m 15 https://playbombsquad.com/ | grep -qi strict-transport-security

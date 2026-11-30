@@ -421,6 +421,25 @@ startGame().catch(function(e) { window.bgTrack('game_load_failed', { error: Stri
   var portByPeer = {};
   var nextPort = 50000;
 
+  // The engine's protocol is built for UDP: it resends what matters itself.
+  // v2 opens an unordered, no-retransmit channel so one lost packet never
+  // stalls the ones behind it. ?net=v1 keeps the old reliable channel.
+  var NET_V2 = new URLSearchParams(location.search).get('net') !== 'v1';
+  var CONNECT_OPTS = NET_V2 ? { reliable: false, serialization: 'raw' }
+                            : { reliable: true, serialization: 'binary' };
+  var MAX_QUEUED_BYTES = 64 * 1024;
+  var droppedSends = 0;
+  if (NET_V2 && window.RTCPeerConnection) {
+    var origCreate = RTCPeerConnection.prototype.createDataChannel;
+    RTCPeerConnection.prototype.createDataChannel = function(label, opts) {
+      if (opts && opts.ordered === false && opts.maxRetransmits === undefined &&
+          opts.maxPacketLifeTime === undefined) {
+        opts = Object.assign({}, opts, { maxRetransmits: 0 });
+      }
+      return origCreate.call(this, label, opts);
+    };
+  }
+
   function feedPacket(data, port) {
     if (!(data instanceof ArrayBuffer)) return;
     var arr = new Uint8Array(data);
@@ -433,8 +452,58 @@ startGame().catch(function(e) { window.bgTrack('game_load_failed', { error: Stri
   window._wsNetSend = function(data, port) {
     var c = hostPeer ? hostConns[port] : gameConn;
     if (!c || !c.open) return;
+    // Drop instead of queueing when a player cannot keep up, so the delay
+    // for them stays flat and nobody else waits.
+    var dc = c.dataChannel;
+    if (dc && dc.bufferedAmount > MAX_QUEUED_BYTES) { droppedSends++; return; }
     c.send(data.buffer);
   };
+
+  // Connection quality per peer (round trip, direct or relayed), sent to
+  // analytics once a minute while connected.
+  function pairStats(conn) {
+    var pc = conn && conn.peerConnection;
+    if (!pc || !pc.getStats) return Promise.resolve(null);
+    return pc.getStats().then(function(report) {
+      var pair = null, local = {}, remote = {};
+      report.forEach(function(s) {
+        if (s.type === 'transport' && s.selectedCandidatePairId) pair = report.get(s.selectedCandidatePairId);
+      });
+      if (!pair) report.forEach(function(s) {
+        if (s.type === 'candidate-pair' && s.state === 'succeeded' && (s.nominated || !pair)) pair = s;
+      });
+      if (!pair) return null;
+      local = report.get(pair.localCandidateId) || {};
+      remote = report.get(pair.remoteCandidateId) || {};
+      return {
+        rtt: pair.currentRoundTripTime != null ? Math.round(pair.currentRoundTripTime * 1000) : null,
+        relay: local.candidateType === 'relay' || remote.candidateType === 'relay',
+        type: (local.candidateType || '?') + '/' + (remote.candidateType || '?')
+      };
+    }).catch(function() { return null; });
+  }
+
+  setInterval(function() {
+    var conns = hostPeer ? Object.keys(hostConns).map(function(k) { return hostConns[k]; })
+                         : (gameConn ? [gameConn] : []);
+    if (!conns.length) return;
+    Promise.all(conns.map(pairStats)).then(function(all) {
+      var ok = all.filter(Boolean);
+      var rtts = ok.map(function(x) { return x.rtt; }).filter(function(x) { return x != null; });
+      window.bgTrack('net_stats', {
+        role: hostPeer ? 'host' : 'client',
+        net: NET_V2 ? 'v2' : 'v1',
+        peers: conns.length,
+        rtt_avg_ms: rtts.length ? Math.round(rtts.reduce(function(a, b) { return a + b; }, 0) / rtts.length) : null,
+        rtt_max_ms: rtts.length ? Math.max.apply(null, rtts) : null,
+        relay_peers: ok.filter(function(x) { return x.relay; }).length,
+        candidate_types: ok.map(function(x) { return x.type; }).join(','),
+        dropped_sends: droppedSends,
+        hidden: document.hidden
+      });
+      droppedSends = 0;
+    });
+  }, 60000);
 
   window.p2pPlayerCount = function() {
     return Object.keys(hostConns).length;
@@ -493,7 +562,7 @@ startGame().catch(function(e) { window.bgTrack('game_load_failed', { error: Stri
     var peer = new Peer(window._iceConfig);
     peer.on('open', function(myId) {
       console.log('[p2p] Signaling ready as', myId, '→ joining', code);
-      var conn = peer.connect(code, { reliable: true, serialization: 'binary' });
+      var conn = peer.connect(code, CONNECT_OPTS);
 
       conn.on('open', function() {
         console.log('[p2p] DataChannel open');
@@ -622,7 +691,9 @@ startGame().catch(function(e) { window.bgTrack('game_load_failed', { error: Stri
       beatTimer = setInterval(function() {
         if (!room) return;
         var players = window.p2pPlayerCount() + 1;
-        api('POST', '/rooms/' + room.code + '/beat', { players: players })
+        api('POST', '/rooms/' + room.code + '/beat', {
+          players: players, public: info.public, game: info.game, teams: info.teams, max: room.max
+        })
           .catch(function() {});
         if (players !== lastPlayers) {
           window.bgTrack('room_players_changed', { room_code: room.code, players: players, previous: lastPlayers, max_players: room.max });

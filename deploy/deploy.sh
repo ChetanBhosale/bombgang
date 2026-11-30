@@ -48,24 +48,41 @@ SECRET=$(sudo cat /etc/bombgang/turn.secret)
 PUB=$(curl -s -m 5 https://checkip.amazonaws.com || true)
 PRIV=$(hostname -I | awk '{print $1}')
 [ -n "$PUB" ] || { echo "no public ip"; exit 1; }
-printf 'PORT=9000\nHOST=127.0.0.1\nTURN_SECRET=%s\nTURN_URLS=turn:%s:3478?transport=udp,turn:%s:3478?transport=tcp\n' "$SECRET" "$PUB" "$PUB" | sudo tee /etc/bombgang/server.env >/dev/null
+DOMAIN=playbombsquad.com
+TURN_URLS="turn:$PUB:3478?transport=udp,turn:$PUB:3478?transport=tcp"
+# TURN over TLS needs the domain certificate; coturn gets its own copy.
+if sudo test -f /etc/letsencrypt/live/$DOMAIN/fullchain.pem; then
+  sudo install -m 755 $D/coturn-cert-hook.sh /etc/letsencrypt/renewal-hooks/deploy/coturn.sh
+  sudo test -f /etc/coturn/certs/fullchain.pem || sudo /etc/letsencrypt/renewal-hooks/deploy/coturn.sh
+  TURN_URLS="$TURN_URLS,turns:$DOMAIN:5349?transport=tcp"
+fi
+printf 'PORT=9000\nHOST=127.0.0.1\nTURN_SECRET=%s\nTURN_URLS=%s\n' "$SECRET" "$TURN_URLS" | sudo tee /etc/bombgang/server.env >/dev/null
 sudo chown root:bombgang /etc/bombgang/server.env && sudo chmod 640 /etc/bombgang/server.env
+TURN_BEFORE=$(sudo md5sum /etc/turnserver.conf 2>/dev/null || true)
 sed -e "s/__SECRET__/$SECRET/" -e "s/__PUBLIC_IP__/$PUB/" -e "s/__PRIVATE_IP__/$PRIV/" $D/turnserver.conf.template | sudo tee /etc/turnserver.conf >/dev/null
+TURN_CHANGED=1; [ "$TURN_BEFORE" = "$(sudo md5sum /etc/turnserver.conf)" ] && TURN_CHANGED=0
 sudo chmod 640 /etc/turnserver.conf && sudo chown root:turnserver /etc/turnserver.conf
 sudo sed -i 's/^#\?TURNSERVER_ENABLED=.*/TURNSERVER_ENABLED=1/' /etc/default/coturn 2>/dev/null || true
 
-for rule in "-p udp --dport 3478" "-p tcp --dport 3478" "-p udp --dport 49160:49260"; do
+for rule in "-p udp --dport 3478" "-p tcp --dport 3478" "-p tcp --dport 5349" "-p udp --dport 49160:65535"; do
   sudo iptables -C INPUT $rule -j ACCEPT 2>/dev/null || sudo iptables -I INPUT 5 $rule -j ACCEPT
 done
+sudo iptables -D INPUT -p udp -m udp --dport 49160:49260 -j ACCEPT 2>/dev/null || true
 sudo sh -c 'iptables-save > /etc/iptables/rules.v4' 2>/dev/null || true
 
 sudo cp $D/bombgang-server.service /etc/systemd/system/
 sudo cp $D/nginx-bombgang.conf /etc/nginx/snippets/bombgang.conf
+sudo cp $D/nginx-security-headers.conf /etc/nginx/snippets/bombgang-security-headers.conf
+sudo cp $D/nginx-bombgang-http.conf /etc/nginx/conf.d/bombgang.conf
+# More connections per worker (each player holds a signaling socket), TLS 1.2+ only.
+NG=/etc/nginx/nginx.conf
+sudo sed -i -E 's/^(\s*)worker_connections [0-9]+;/\1worker_connections 8192;/' $NG
+grep -q '^worker_rlimit_nofile' $NG || sudo sed -i 's/^worker_processes auto;/worker_processes auto;\nworker_rlimit_nofile 65535;/' $NG
+sudo sed -i -E 's/^(\s*)ssl_protocols [^;]*;.*/\1ssl_protocols TLSv1.2 TLSv1.3;/' $NG
 SITE=/etc/nginx/sites-enabled/portfolio
 grep -q 'snippets/bombgang.conf' $SITE || sudo sed -i '0,/server_name _;/s//server_name _;\n    include snippets\/bombgang.conf;/' $SITE
 # playbombsquad.com: HTTPS once the certificate exists. The certificate is
 # requested as soon as the domain points at this VM.
-DOMAIN=playbombsquad.com
 sudo cp $D/nginx-playbombsquad-site.inc /etc/nginx/snippets/playbombsquad-site.conf
 LIVE=/etc/letsencrypt/live/$DOMAIN
 if ! sudo test -f $LIVE/fullchain.pem; then
@@ -89,7 +106,10 @@ fi
 sudo nginx -t
 sudo systemctl daemon-reload
 sudo systemctl enable --now bombgang-server coturn >/dev/null 2>&1
-sudo systemctl restart bombgang-server coturn
+# The room server saves its rooms on stop and loads them on start.
+sudo systemctl restart bombgang-server
+# Restarting coturn drops relayed players, so only do it when its config changed.
+if [ "$TURN_CHANGED" = 1 ]; then sudo systemctl restart coturn; fi
 sudo systemctl reload nginx
 sleep 1
 systemctl is-active bombgang-server coturn nginx

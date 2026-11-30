@@ -23,30 +23,51 @@ export class Rooms {
     this.rooms = new Map()
   }
 
-  create({ isPublic = false, game = '', teams = false, max = MAX_PLAYERS } = {}) {
+  create(info = {}) {
     this.sweep()
     let code
     do code = makeCode(this.random)
     while (this.rooms.has(code))
-    const room = {
-      code,
-      isPublic: Boolean(isPublic),
-      game: String(game).slice(0, 40),
-      teams: Boolean(teams),
-      max: Math.min(MAX_PLAYERS, Math.max(2, Number(max) || MAX_PLAYERS)),
-      players: 1,
-      lastBeat: this.now(),
-    }
+    const room = buildRoom(code, info, this.now())
     this.rooms.set(code, room)
     return room
+  }
+
+  // Re-registers a room the server forgot (after a restart) when its host is
+  // still connected to signaling under that code.
+  restore(code, info = {}) {
+    code = normalizeCode(code)
+    if (!isValidCode(code) || this.rooms.has(code) || !this.isHostOnline(code)) return null
+    const room = buildRoom(code, info, this.now())
+    this.rooms.set(code, room)
+    return room
+  }
+
+  snapshot() {
+    return [...this.rooms.values()]
+  }
+
+  // Loads rooms saved before a restart; stale ones are dropped by the next sweep.
+  load(list) {
+    if (!Array.isArray(list)) return 0
+    let n = 0
+    for (const r of list) {
+      const code = normalizeCode(r?.code)
+      if (!isValidCode(code) || this.rooms.has(code)) continue
+      const room = buildRoom(code, r, Number(r.lastBeat) || 0)
+      room.players = clampPlayers(r.players, room.max)
+      if (Number.isFinite(r.createdAt)) room.createdAt = r.createdAt
+      this.rooms.set(code, room)
+      n++
+    }
+    return n
   }
 
   beat(code, players) {
     const room = this.get(code)
     if (!room) return null
     room.lastBeat = this.now()
-    const n = Number(players)
-    if (Number.isFinite(n)) room.players = Math.min(room.max, Math.max(1, Math.floor(n)))
+    room.players = clampPlayers(players, room.max, room.players)
     return room
   }
 
@@ -85,6 +106,27 @@ export class Rooms {
         this.onExpire(room)
       }
     }
+  }
+}
+
+export function isValidCode(code) {
+  return code.length === CODE_LENGTH && [...code].every((ch) => CODE_ALPHABET.includes(ch))
+}
+
+function clampPlayers(players, max, fallback = 1) {
+  const n = Number(players)
+  return Number.isFinite(n) ? Math.min(max, Math.max(1, Math.floor(n))) : fallback
+}
+
+function buildRoom(code, { isPublic = false, game = '', teams = false, max = MAX_PLAYERS } = {}, lastBeat) {
+  return {
+    code,
+    isPublic: Boolean(isPublic),
+    game: String(game ?? '').slice(0, 40),
+    teams: Boolean(teams),
+    max: Math.min(MAX_PLAYERS, Math.max(2, Number(max) || MAX_PLAYERS)),
+    players: 1,
+    lastBeat,
   }
 }
 
