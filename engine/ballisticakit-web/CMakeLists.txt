@@ -145,7 +145,7 @@ target_link_options(${PROJECT_NAME} PRIVATE
     -O2
     --profiling-funcs
     "-sEXPORTED_RUNTIME_METHODS=['ccall','cwrap']"
-    "-sEXPORTED_FUNCTIONS=['_main','_malloc','_free','_web_net_incoming','_web_on_idbfs_ready','_web_gamepad_connect','_web_gamepad_disconnect','_web_gamepad_button','_web_gamepad_axis','_web_set_qr_url','_web_get_gamepad_url','_web_js_eval','_web_js_run','_web_py_exec','_web_text_input','_web_set_background','_web_set_player_name']"
+    "-sEXPORTED_FUNCTIONS=['_main','_malloc','_free','_web_net_incoming','_web_on_idbfs_ready','_web_gamepad_connect','_web_gamepad_disconnect','_web_gamepad_button','_web_gamepad_axis','_web_set_qr_url','_web_get_gamepad_url','_web_js_eval','_web_js_run','_web_py_exec','_web_text_input','_web_set_background','_web_set_player_name','_web_drop_host_connection']"
     # Preload Python stdlib into virtual filesystem at ./pylib
     # (the engine looks for stdlib at <data_dir>/pylib).
     "--preload-file=${PYTHON_STDLIB_DIR}@/pylib"

@@ -92,6 +92,12 @@ await sleep(5000)
 let players = await ingame(host)
 console.log('characters', JSON.stringify(players))
 check(['Alice', 'Bob', 'Carol'].every((n) => players.includes(n)) && players.length === 3, 'characters in the match use the picked names')
+await py(host, `import json, _baplus, bascenev1 as bs
+s = bs.get_foreground_host_session()
+_baplus.web_js_run('window.__colors = ' + json.dumps(json.dumps([[round(c, 2) for c in sp.color] for sp in s.sessionplayers])))`)
+await sleep(300)
+const colors = JSON.parse(await host.evaluate(() => window.__colors)).map((c) => c.join(','))
+check(new Set(colors).size === colors.length, `each player has their own color (${JSON.stringify(colors)})`)
 
 await bob.reload()
 await bob.waitForFunction(() => document.getElementById('loading-overlay').classList.contains('hidden'), null, { timeout: 300000 })

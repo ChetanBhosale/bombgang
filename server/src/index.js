@@ -4,7 +4,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import express from 'express'
 import { ExpressPeerServer } from 'peer'
-import { Rooms, publicView, normalizeCode } from './rooms.js'
+import { Rooms, publicView, claimView, normalizeCode } from './rooms.js'
 import { turnCredentials } from './turn.js'
 import { log } from './log.js'
 import { Metrics } from './metrics.js'
@@ -30,7 +30,7 @@ const rooms = new Rooms({
   },
 })
 const ageSec = (room) => Math.round((Date.now() - room.createdAt) / 1000)
-const CLIENT_EVENTS = new Set(['join_ok', 'join_not_found', 'join_full', 'join_network', 'join_timeout', 'join_failed', 'create_failed', 'host_disconnected', 'error'])
+const CLIENT_EVENTS = new Set(['join_ok', 'join_not_found', 'join_full', 'join_network', 'join_timeout', 'join_failed', 'create_failed', 'host_disconnected', 'host_migrated', 'host_migrate_failed', 'error'])
 const createsByIp = new Map()
 
 app.set('trust proxy', 'loopback')
@@ -80,8 +80,8 @@ app.post('/api/rooms', (req, res) => {
     log.warn('room_create_limited', { ip: req.ip })
     return res.status(429).json({ error: 'too-many' })
   }
-  const { public: isPublic, game, teams, max } = req.body || {}
-  const room = rooms.create({ isPublic, game, teams, max })
+  const { public: isPublic, game, teams, max, settings, hostName } = req.body || {}
+  const room = rooms.create({ isPublic, game, teams, max, settings, hostName })
   room.createdAt = Date.now()
   metrics.inc('bombgang_rooms_created_total', { public: room.isPublic })
   log.info('room_created', { code: room.code, public: room.isPublic, game: room.game, teams: room.teams, max: room.max, ip: req.ip })
@@ -121,6 +121,21 @@ app.post('/api/rooms/:code/beat', (req, res) => {
   }
   if (!room) return res.status(404).json({ error: 'not-found' })
   res.json(publicView(room))
+})
+
+// A player lost the host and asks to take over the room.
+app.post('/api/rooms/:code/claim', (req, res) => {
+  if (!allowCreate(req.ip)) return res.status(429).json({ error: 'too-many' })
+  const { id, name } = req.body || {}
+  const result = rooms.claim(req.params.code, { id, name })
+  if (result.error === 'bad-request') return res.status(400).json({ error: result.error })
+  if (result.error === 'not-found') return res.status(404).json({ error: result.error })
+  if (result.error === 'host-online') return res.status(409).json({ error: result.error })
+  if (result.host) {
+    metrics.inc('bombgang_host_handovers_total')
+    log.info('room_handover', { code: result.room.code, ip: req.ip })
+  }
+  res.json(claimView(result))
 })
 
 // Join and error outcomes reported by browsers, so failures show up in logs.

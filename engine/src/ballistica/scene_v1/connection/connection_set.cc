@@ -409,6 +409,16 @@ void ConnectionSet::PushDisconnectFromHostCall() {
   });
 }
 
+void ConnectionSet::PushDropHostConnectionCall() {
+  g_base->logic->event_loop()->PushCall([this] {
+    if (connection_to_host_.exists()) {
+      if (auto* udp = connection_to_host_->GetAsUDP()) {
+        udp->Die();
+      }
+    }
+  });
+}
+
 void ConnectionSet::UnregisterClientController(ClientControllerInterface* c) {
   assert(c);
 
