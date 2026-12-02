@@ -13,7 +13,7 @@ from typing import TYPE_CHECKING
 
 import babase
 import _bascenev1
-from bascenev1._profile import get_player_profile_colors
+from bascenev1._profile import PLAYER_COLORS, get_player_profile_colors
 from bascenev1._gameutils import animate, animate_array
 
 if TYPE_CHECKING:
@@ -407,13 +407,44 @@ class Chooser:
         """Return this chooser's lobby if it still exists; otherwise None."""
         return self._lobby()
 
+    def _unused_color(
+        self, color: Sequence[float]
+    ) -> tuple[float, float, float]:
+        """Return color, or the first player color nobody else has."""
+        used: set[tuple[float, ...]] = set()
+        for chooser in self.lobby.choosers:
+            other = getattr(chooser, '_color', None)
+            if chooser is not self and other is not None:
+                used.add(tuple(other))
+        try:
+            players = _bascenev1.getsession().sessionplayers
+        except Exception:
+            players = []
+        for player in players:
+            if player is self._sessionplayer:
+                continue
+            try:
+                used.add(tuple(player.color))
+            except Exception:
+                pass
+        if tuple(color) not in used:
+            return (color[0], color[1], color[2])
+        for option in PLAYER_COLORS[:-2]:
+            if tuple(option) not in used:
+                return option
+        return (color[0], color[1], color[2])
+
     def update_from_profile(self) -> None:
         """Set character/colors based on the current profile."""
         assert babase.app.classic is not None
         self._profilename = self._profilenames[self._profileindex]
         if self._profilename == '_edit':
             pass
-        elif self._profilename == '_random':
+        elif self._profilename == '_random' or self._profiles.get(
+            self._profilename, {}
+        ).get('guest'):
+            # Guests keep their own name but get the varied random look.
+            self._random_color = self._unused_color(self._random_color)
             self._character_index = self._random_character_index
             self._color = self._random_color
             self._highlight = self._random_highlight
@@ -487,11 +518,7 @@ class Chooser:
         # Guests have no account profile; give them one so they play
         # under the name they picked.
         if '__account__' not in self._profiles:
-            self._profiles['__account__'] = {
-                'character': 'Spaz',
-                'color': [0.5, 0.25, 1.0],
-                'highlight': [0.5, 0.25, 1.0],
-            }
+            self._profiles['__account__'] = {'guest': True}
 
         # In kiosk mode we disable account profiles to force random.
         variant = babase.app.env.variant

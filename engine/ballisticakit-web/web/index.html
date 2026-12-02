@@ -564,6 +564,7 @@ startGame().catch(function(e) { window.bgTrack('game_load_failed', { error: Stri
   // Client side: one connection to the host, seen by the engine as port 43210.
   // Host side: one connection per joined player, each on its own port.
   var HOST_PORT = 43210;
+  var HOST_LEFT = 'bg-host-left';
   var gameConn = null;
   var hostPeer = null;
   var hostConns = {};
@@ -659,7 +660,7 @@ startGame().catch(function(e) { window.bgTrack('game_load_failed', { error: Stri
   };
 
   // Host: accept up to 7 joining browsers.
-  window.startP2PHost = function(callback, wantedId) {
+  window.startP2PHost = function(callback, wantedId, takenTries) {
     if (hostPeer) { hostPeer.destroy(); hostPeer = null; }
     hostConns = {}; portByPeer = {};
 
@@ -700,12 +701,29 @@ startGame().catch(function(e) { window.bgTrack('game_load_failed', { error: Stri
 
     hostPeer.on('error', function(err) {
       console.warn('[p2p] Host error:', err.type, err.message || '');
+      // Taking over a room: the old host's address frees up once signaling
+      // notices it is gone.
+      if (err.type === 'unavailable-id' && takenTries > 0) {
+        setTimeout(function() {
+          window.startP2PHost(callback, wantedId, takenTries - 1);
+        }, 2000);
+      }
+    });
+  };
+
+  // Tell joined players the host is leaving so they can pick a new one.
+  window.sayHostLeft = function() {
+    Object.keys(hostConns).forEach(function(port) {
+      var c = hostConns[port];
+      for (var i = 0; i < 3; i++) {
+        try { if (c.open) c.send(HOST_LEFT); } catch (e) {}
+      }
     });
   };
 
   // Client: connect to a host by invite code.
   window.joinP2P = function(code, callback) {
-    if (gameConn) { gameConn.close(); gameConn = null; }
+    if (gameConn) { var old = gameConn; gameConn = null; old.close(); }
 
     console.log('[p2p] Creating client peer');
     var peer = new Peer(window._iceConfig);
@@ -718,10 +736,15 @@ startGame().catch(function(e) { window.bgTrack('game_load_failed', { error: Stri
         gameConn = conn;
         if (callback) callback(true);
       });
-      conn.on('data', function(data) { feedPacket(data, HOST_PORT); });
+      conn.on('data', function(data) {
+        if (data === HOST_LEFT) { window.bgHostLost && window.bgHostLost('host_left'); return; }
+        feedPacket(data, HOST_PORT);
+      });
       conn.on('close', function() {
         console.log('[p2p] DataChannel closed');
+        if (gameConn !== conn) return;
         gameConn = null;
+        window.bgHostLost && window.bgHostLost('connection_closed');
       });
       conn.on('error', function(err) {
         console.warn('[p2p] DataChannel error:', err.type || err);
@@ -744,6 +767,11 @@ startGame().catch(function(e) { window.bgTrack('game_load_failed', { error: Stri
               if (callback) { callback(false); callback = null; }
             }
           }
+          // A host that crashed shows up as a dropped link long before the
+          // data channel times out.
+          if ((s === 'disconnected' || s === 'failed') && gameConn === conn) {
+            window.bgHostLost && window.bgHostLost('ice_' + s);
+          }
         };
         pc.onicegatheringstatechange = function() {
           console.log('[p2p] ICE gathering:', pc.iceGatheringState);
@@ -760,8 +788,12 @@ startGame().catch(function(e) { window.bgTrack('game_load_failed', { error: Stri
     });
   };
 
+  window.p2pHostConnected = function() {
+    return Boolean(gameConn && gameConn.open);
+  };
+
   window.disconnectP2P = function() {
-    if (gameConn) { gameConn.close(); gameConn = null; }
+    if (gameConn) { var old = gameConn; gameConn = null; old.close(); }
     if (hostPeer) { hostPeer.destroy(); hostPeer = null; }
     hostConns = {}; portByPeer = {};
   };
@@ -797,6 +829,7 @@ startGame().catch(function(e) { window.bgTrack('game_load_failed', { error: Stri
     } catch (e) {}
   };
   function setResult(v) {
+    handingOver = false;
     window._bgJoinResult = v;
     if (JOIN_EVENTS[v]) window.bgReport(JOIN_EVENTS[v]);
   }
@@ -828,15 +861,24 @@ startGame().catch(function(e) { window.bgTrack('game_load_failed', { error: Stri
     else prompt('Invite link:', link);
   };
 
-  window.bgCreateRoom = function(info) {
+  function myName() {
+    try { return localStorage.getItem('bombgang_name') || ''; } catch (e) { return ''; }
+  }
+
+  window.bgCreateRoom = function(info, takeOverCode) {
     window.bgLeaveRoom();
-    api('POST', '/rooms', info).then(function(r) {
+    var body = Object.assign({}, info, { hostName: myName() });
+    var made = takeOverCode
+      ? Promise.resolve({ status: 200, body: { code: takeOverCode, max: info.max } })
+      : api('POST', '/rooms', body);
+    made.then(function(r) {
       if (!r || r.status !== 200) throw new Error('create failed');
       room = { code: r.body.code, host: true, max: r.body.max };
       roomSince = Date.now(); lastPlayers = 1;
       window.bgTrack('room_created', { room_code: room.code, game: info.game, teams: info.teams, max_players: info.max, public: info.public });
       window._bgMaxJoiners = room.max - 1;
-      window.startP2PHost(function() { showBar(); }, 'bombgang-' + room.code);
+      window.startP2PHost(function() { handingOver = false; showBar(); }, 'bombgang-' + room.code, takeOverCode ? 20 : 0);
+      if (takeOverCode) window.bgReport('host_migrated', 'new_host');
       beatTimer = setInterval(function() {
         if (!room) return;
         var players = window.p2pPlayerCount() + 1;
@@ -857,24 +899,34 @@ startGame().catch(function(e) { window.bgTrack('game_load_failed', { error: Stri
     });
   };
 
-  window.bgJoinRoom = function(code) {
+  window.bgJoinRoom = function(code, retries) {
     window.bgLeaveRoom();
     lastJoinCode = String(code || '').toUpperCase();
-    joinVia = lastJoinCode === urlRoomCode ? 'link' : 'code';
-    api('GET', '/rooms/' + encodeURIComponent(code)).then(function(r) {
-      if (!r || r.status === 404) return setResult('not-found');
-      if (r.body.full) return setResult('full');
-      window.joinP2P('bombgang-' + r.body.code, function(ok, why) {
-        if (ok) {
-          room = { code: r.body.code, host: false, max: r.body.max };
-          roomSince = Date.now();
-          showBar();
-          setResult('ok');
-        } else {
-          setResult(why === 'peer-unavailable' ? 'not-found' : 'network');
+    joinVia = retries ? 'handover' : (lastJoinCode === urlRoomCode ? 'link' : 'code');
+    retries = retries || 0;
+    var attempt = function() {
+      api('GET', '/rooms/' + encodeURIComponent(code)).then(function(r) {
+        if (!r || r.status === 404) {
+          if (retries-- > 0) return setTimeout(attempt, 2000);
+          return setResult('not-found');
         }
-      });
-    }).catch(function() { setResult('network'); });
+        if (r.body.full) return setResult('full');
+        window.joinP2P('bombgang-' + r.body.code, function(ok, why) {
+          if (ok) {
+            room = { code: r.body.code, host: false, max: r.body.max };
+            roomSince = Date.now();
+            showBar();
+            setResult('ok');
+          } else if (why === 'peer-unavailable' && retries-- > 0) {
+            // The new host is still opening the room.
+            setTimeout(attempt, 2000);
+          } else {
+            setResult(why === 'peer-unavailable' ? 'not-found' : 'network');
+          }
+        });
+      }).catch(function() { setResult('network'); });
+    };
+    attempt();
   };
 
   window.bgJoinGlobal = function() {
@@ -895,7 +947,9 @@ startGame().catch(function(e) { window.bgTrack('game_load_failed', { error: Stri
     }).catch(function() { setResult('network'); });
   };
 
-  window.bgLeaveRoom = function() {
+  window.bgLeaveRoom = function(opts) {
+    if (opts && opts.fromMenu && handingOver) return;
+    if (room && room.host) window.sayHostLeft();
     if (room) window.bgTrack('room_left', { room_code: room.code, was_host: room.host, minutes_in_room: Math.round((Date.now() - roomSince) / 6000) / 10 });
     if (beatTimer) { clearInterval(beatTimer); beatTimer = null; }
     if (room && room.host) api('DELETE', '/rooms/' + room.code).catch(function() {});
@@ -905,10 +959,69 @@ startGame().catch(function(e) { window.bgTrack('game_load_failed', { error: Stri
   };
 
   window.addEventListener('pagehide', function() {
+    if (room && room.host) window.sayHostLeft();
     if (room && room.host && navigator.sendBeacon) {
       fetch(window.BG_API + '/rooms/' + room.code, { method: 'DELETE', keepalive: true }).catch(function() {});
     }
   });
+
+  // ---- Host handover: when the host leaves, the first player to ask the
+  // server becomes the new host and everyone else rejoins them. ----
+  var handingOver = false;
+  var claimId = 'c' + Math.random().toString(36).slice(2, 12);
+
+  function runPy(code) {
+    try { Module.ccall('web_py_exec', null, ['string'], [code]); } catch (e) { console.warn('[rooms] py failed', e); }
+  }
+
+  function handOver(data) {
+    window._bgHandover = data;
+    runPy('from bauiv1lib import bgrooms\nbgrooms.handover()');
+  }
+
+  window.bgHostLost = function(reason) {
+    if (handingOver || !room || room.host) return;
+    var code = room.code;
+    var tries = 0;
+    handingOver = true;
+    console.log('[rooms] host lost:', reason);
+    var claim = function() {
+      api('POST', '/rooms/' + code + '/claim', { id: claimId, name: myName() }).then(function(r) {
+        if (!r) throw new Error('no response');
+        if (r.status === 409) {
+          // A host that said goodbye may not have left signaling yet.
+          if (reason === 'host_left' && ++tries < 10) return setTimeout(claim, 1000);
+          // The host is still there; only our link dropped.
+          if (window.p2pHostConnected()) { handingOver = false; return; }
+          window.bgReport('host_disconnected', reason + ':rejoin');
+          return handOver({ action: 'rejoin', code: code });
+        }
+        if (r.status === 404) {
+          window.bgReport('host_migrate_failed', reason + ':closed');
+          return handOver({ action: 'closed', code: code });
+        }
+        if (r.status !== 200) throw new Error('status ' + r.status);
+        window.bgReport('host_disconnected', reason + (r.body.host ? ':new_host' : ':rejoin_new_host'));
+        handOver({
+          action: r.body.host ? 'host' : 'join',
+          code: r.body.code,
+          settings: r.body.settings || {},
+          hostName: r.body.hostName || '',
+          previousHost: r.body.previousHost || ''
+        });
+      }).catch(function(e) {
+        if (++tries < 10) return setTimeout(claim, 2000);
+        window.bgReport('host_migrate_failed', reason + ':' + String(e && e.message || e));
+        handOver({ action: 'closed', code: code });
+      });
+    };
+    claim();
+  };
+
+  // Python calls this once it has acted on the handover.
+  window.bgHandoverDone = function() {
+    handingOver = false;
+  };
 
   // ?room=CODE opens that room once the menu is up.
   var params = new URLSearchParams(window.location.search);

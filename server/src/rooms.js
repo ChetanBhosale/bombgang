@@ -3,6 +3,11 @@ export const CODE_ALPHABET = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789'
 export const CODE_LENGTH = 6
 export const ROOM_TTL_MS = 90_000
 export const MAX_PLAYERS = 8
+// After the host leaves, the room waits this long for a player to take over.
+export const HANDOVER_MS = 60_000
+// The first player to take over keeps the room this long before anyone else can.
+export const CLAIM_LEASE_MS = 30_000
+const NAME_RE = /^[A-Za-z0-9 _.\-]{2,16}$/
 
 export function makeCode(random = Math.random) {
   let code = ''
@@ -21,6 +26,7 @@ export class Rooms {
     this.random = random
     this.isHostOnline = isHostOnline
     this.rooms = new Map()
+    this.closed = new Map()
   }
 
   create(info = {}) {
@@ -76,8 +82,43 @@ export class Rooms {
     return this.rooms.get(normalizeCode(code)) || null
   }
 
+  // The host left on purpose; keep the room around so a player can take over.
   close(code) {
-    return this.rooms.delete(normalizeCode(code))
+    code = normalizeCode(code)
+    const room = this.rooms.get(code)
+    if (!room) return false
+    this.rooms.delete(code)
+    this.closed.set(code, { room, closedAt: this.now() })
+    return true
+  }
+
+  // A player asks to become the host after losing the old one. The first one
+  // wins; the rest are told who the new host is so they can rejoin.
+  claim(code, { id, name } = {}) {
+    this.sweep()
+    code = normalizeCode(code)
+    id = String(id || '').slice(0, 64)
+    if (!id) return { error: 'bad-request' }
+    const now = this.now()
+    let room = this.rooms.get(code)
+    if (room) {
+      if (room.claim && now - room.claim.at < CLAIM_LEASE_MS) {
+        return { host: room.claim.id === id, room }
+      }
+      if (this.isHostOnline(code)) return { error: 'host-online', room }
+    } else {
+      const left = this.closed.get(code)
+      if (!left) return { error: 'not-found' }
+      this.closed.delete(code)
+      room = left.room
+      this.rooms.set(code, room)
+    }
+    room.previousHost = room.hostName
+    room.hostName = cleanName(name)
+    room.claim = { id, at: now }
+    room.lastBeat = now
+    room.players = 1
+    return { host: true, room }
   }
 
   // Fullest public room that still has space, so players end up together.
@@ -99,6 +140,10 @@ export class Rooms {
   // A room lives while its host is connected to signaling, since background
   // tabs can stall heartbeats for a minute or more.
   sweep() {
+    const handoverCutoff = this.now() - HANDOVER_MS
+    for (const [code, left] of this.closed) {
+      if (left.closedAt < handoverCutoff) this.closed.delete(code)
+    }
     const cutoff = this.now() - ROOM_TTL_MS
     for (const [code, room] of this.rooms) {
       if (room.lastBeat < cutoff && !this.isHostOnline(code)) {
@@ -118,15 +163,50 @@ function clampPlayers(players, max, fallback = 1) {
   return Number.isFinite(n) ? Math.min(max, Math.max(1, Math.floor(n))) : fallback
 }
 
-function buildRoom(code, { isPublic = false, game = '', teams = false, max = MAX_PLAYERS } = {}, lastBeat) {
+export function cleanName(name) {
+  const n = String(name ?? '').replace(/\s+/g, ' ').trim()
+  return NAME_RE.test(n) ? n : ''
+}
+
+// Room settings a new host needs to restart the same match. Only known keys
+// with short plain values are kept.
+export function cleanSettings(settings) {
+  if (!settings || typeof settings !== 'object') return {}
+  const out = {}
+  for (const key of ['game_type', 'map_name']) {
+    if (typeof settings[key] === 'string' && settings[key].length <= 80) out[key] = settings[key]
+  }
+  for (const key of ['teams', 'public', 'bots']) {
+    if (typeof settings[key] === 'boolean') out[key] = settings[key]
+  }
+  const max = Number(settings.max_players)
+  if (Number.isInteger(max)) out.max_players = Math.min(MAX_PLAYERS, Math.max(2, max))
+  return out
+}
+
+function buildRoom(code, { isPublic = false, game = '', teams = false, max = MAX_PLAYERS, settings, hostName } = {}, lastBeat) {
   return {
     code,
+    settings: cleanSettings(settings),
+    hostName: cleanName(hostName),
     isPublic: Boolean(isPublic),
     game: String(game ?? '').slice(0, 40),
     teams: Boolean(teams),
     max: Math.min(MAX_PLAYERS, Math.max(2, Number(max) || MAX_PLAYERS)),
     players: 1,
     lastBeat,
+  }
+}
+
+export function claimView(result) {
+  const { room } = result
+  return {
+    host: Boolean(result.host),
+    code: room.code,
+    max: room.max,
+    settings: room.settings,
+    hostName: room.hostName,
+    previousHost: room.previousHost || '',
   }
 }
 

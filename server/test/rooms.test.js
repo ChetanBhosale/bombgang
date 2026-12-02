@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { Rooms, makeCode, CODE_ALPHABET, ROOM_TTL_MS } from '../src/rooms.js'
+import { Rooms, makeCode, CODE_ALPHABET, ROOM_TTL_MS, HANDOVER_MS, CLAIM_LEASE_MS, claimView } from '../src/rooms.js'
 
 test('codes use only the unambiguous alphabet', () => {
   for (let i = 0; i < 200; i++) {
@@ -114,4 +114,61 @@ test('load skips bad entries and duplicates', () => {
   assert.equal(rooms.load(null), 0)
   assert.equal(rooms.load([{ code: 'nope' }, null, { code: 'ABC234', players: 99, max: 3, lastBeat: Date.now() }, { code: 'ABC234', lastBeat: Date.now() }]), 1)
   assert.equal(rooms.get('ABC234').players, 3)
+})
+
+test('a room the host left waits for a new host, then is gone', () => {
+  let t = 0
+  const rooms = new Rooms({ now: () => t })
+  const r = rooms.create({ settings: { game_type: 'x.Game', teams: true, max_players: 4, evil: 'no' }, hostName: 'Alice' })
+  assert.ok(rooms.close(r.code))
+  assert.equal(rooms.get(r.code), null)
+  t = HANDOVER_MS + 1
+  assert.deepEqual(rooms.claim(r.code, { id: 'p1', name: 'Bob' }), { error: 'not-found' })
+})
+
+test('the first player to claim becomes host and the rest learn who it is', () => {
+  let t = 0
+  const rooms = new Rooms({ now: () => t })
+  const r = rooms.create({ settings: { game_type: 'x.Game', teams: true, max_players: 4, evil: 'no' }, hostName: 'Alice' })
+  rooms.close(r.code)
+  t = 1000
+  const bob = claimView(rooms.claim(r.code, { id: 'bob', name: 'Bob' }))
+  assert.equal(bob.host, true)
+  assert.equal(bob.previousHost, 'Alice')
+  assert.deepEqual(bob.settings, { game_type: 'x.Game', teams: true, max_players: 4 })
+  const carol = claimView(rooms.claim(r.code, { id: 'carol', name: 'Carol' }))
+  assert.equal(carol.host, false)
+  assert.equal(carol.hostName, 'Bob')
+  assert.equal(rooms.claim(r.code, { id: 'bob', name: 'Bob' }).host, true)
+  assert.ok(rooms.get(r.code))
+})
+
+test('a claim is refused while the host is still online', () => {
+  let online = true
+  const rooms = new Rooms({ isHostOnline: () => online })
+  const r = rooms.create({ hostName: 'Alice' })
+  assert.equal(rooms.claim(r.code, { id: 'bob', name: 'Bob' }).error, 'host-online')
+  online = false
+  assert.equal(rooms.claim(r.code, { id: 'bob', name: 'Bob' }).host, true)
+})
+
+test('after the claim lease a new host that is online is not replaced', () => {
+  let t = 0
+  let online = false
+  const rooms = new Rooms({ now: () => t, isHostOnline: () => online })
+  const r = rooms.create({})
+  rooms.close(r.code)
+  rooms.claim(r.code, { id: 'bob', name: 'Bob' })
+  online = true
+  t = CLAIM_LEASE_MS + 1
+  rooms.beat(r.code, 2)
+  assert.equal(rooms.claim(r.code, { id: 'carol', name: 'Carol' }).error, 'host-online')
+})
+
+test('claims need an id and drop names the game cannot show', () => {
+  const rooms = new Rooms()
+  const r = rooms.create({})
+  rooms.close(r.code)
+  assert.equal(rooms.claim(r.code, { name: 'Bob' }).error, 'bad-request')
+  assert.equal(claimView(rooms.claim(r.code, { id: 'x', name: '<b>💣</b>' })).hostName, '')
 })

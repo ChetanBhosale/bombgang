@@ -365,10 +365,13 @@ class MainMenuWindow(bui.MainWindow):
             # link joins that room once.
             from bauiv1lib import bgrooms
 
-            bgrooms.leave_room()
-            url_code = bgrooms.take_url_room_code()
-            if url_code:
-                bui.apptimer(0.5, bui.CallPartial(bgrooms.join_room, url_code))
+            if not bgrooms.run_pending_handover():
+                bgrooms.leave_room()
+                url_code = bgrooms.take_url_room_code()
+                if url_code:
+                    bui.apptimer(
+                        0.5, bui.CallPartial(bgrooms.join_room, url_code)
+                    )
 
     def _quit(self) -> None:
         # pylint: disable=cyclic-import

@@ -158,7 +158,7 @@ def start_room(settings: RoomSettings) -> None:
     _with_name(lambda: _start_room(settings))
 
 
-def _start_room(settings: RoomSettings) -> None:
+def _start_room(settings: RoomSettings, take_over_code: str = '') -> None:
     cfg = bui.app.config
     if settings.teams:
         playlists_key = 'Team Tournament Playlists'
@@ -185,8 +185,19 @@ def _start_room(settings: RoomSettings) -> None:
         'teams': settings.teams,
         'max': settings.max_players,
         'public': settings.public,
+        'settings': {
+            'game_type': settings.game_type,
+            'map_name': settings.map_name,
+            'teams': settings.teams,
+            'public': settings.public,
+            'bots': settings.bots,
+            'max_players': settings.max_players,
+        },
     }
-    _js(f'window.bgCreateRoom({json.dumps(info)});')
+    _js(
+        f'window.bgCreateRoom({json.dumps(info)},'
+        f' {json.dumps(take_over_code)});'
+    )
     bs.new_host_session(settings.sessiontype)
 
 
@@ -199,9 +210,11 @@ def join_room(code: str, on_fail: Callable[[str], None] | None = None) -> None:
     _with_name(lambda: _join_room(code, on_fail))
 
 
-def _join_room(code: str, on_fail: Callable[[str], None] | None) -> None:
+def _join_room(
+    code: str, on_fail: Callable[[str], None] | None, retries: int = 0
+) -> None:
     bui.screenmessage(f'Joining room {code}...', color=(1, 1, 0.3))
-    _js(f'window.bgJoinRoom({json.dumps(code)});')
+    _js(f'window.bgJoinRoom({json.dumps(code)}, {retries});')
     _JoinPoller(on_fail)
 
 
@@ -266,6 +279,74 @@ class _JoinPoller:
             self._on_fail(result)
 
 
+_SETTING_FIELDS = (
+    'game_type',
+    'map_name',
+    'teams',
+    'public',
+    'bots',
+    'max_players',
+)
+_pending_handover: Callable[[], None] | None = None
+
+
+def handover() -> None:
+    """Act on the page's report that the room host is gone."""
+    global _pending_handover  # pylint: disable=global-statement
+    raw = _js_val('JSON.stringify(window._bgHandover || null)')
+    _js('window._bgHandover = null;')
+    data = json.loads(raw) if raw else None
+    if not isinstance(data, dict):
+        return
+    code = str(data.get('code', ''))
+    left = str(data.get('previousHost') or 'The host')
+    action = data.get('action')
+    then: Callable[[], None] | None
+    if action == 'host':
+        raw_settings = data.get('settings') or {}
+        settings = RoomSettings(
+            **{k: raw_settings[k] for k in _SETTING_FIELDS if k in raw_settings}
+        )
+        settings.fix()
+        message = f'{left} left. You are now the host.'
+        then = lambda: _start_room(settings, take_over_code=code)
+    elif action == 'join':
+        new_host = str(data.get('hostName') or 'Another player')
+        message = f'{left} left. {new_host} is now the host.'
+        then = lambda: _join_room(code, None, retries=15)
+    elif action == 'rejoin':
+        message = 'Lost the host. Reconnecting...'
+        then = lambda: _join_room(code, None, retries=5)
+    else:
+        message = f'{left} left and the room closed.'
+        then = None
+
+    def run() -> None:
+        bui.screenmessage(message, color=(1, 0.8, 0.2))
+        bui.getsound('swish').play()
+        if then is None:
+            _js('window.bgHandoverDone(); window.bgLeaveRoom();')
+        else:
+            then()
+
+    if bs.get_connection_to_host_info_2() is not None:
+        # The main menu runs it once we are out of the old match.
+        _pending_handover = run
+        _js("Module.ccall('web_drop_host_connection', null, [], []);")
+    else:
+        run()
+
+
+def run_pending_handover() -> bool:
+    """Run a handover waiting for the main menu; True if there was one."""
+    global _pending_handover  # pylint: disable=global-statement
+    run, _pending_handover = _pending_handover, None
+    if run is None:
+        return False
+    bui.apptimer(0.5, run)
+    return True
+
+
 def take_url_room_code() -> str:
     """Return the ?room= code from the page URL once, then forget it."""
     code = _js_val('window._bgRoomFromUrl || ""')
@@ -277,7 +358,7 @@ def take_url_room_code() -> str:
 def leave_room() -> None:
     """Close any room this browser hosts or joined."""
     try:
-        _js('window.bgLeaveRoom && window.bgLeaveRoom();')
+        _js('window.bgLeaveRoom && window.bgLeaveRoom({fromMenu: true});')
     except Exception:
         pass
 

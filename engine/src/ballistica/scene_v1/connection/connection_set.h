@@ -59,6 +59,9 @@ class ConnectionSet {
   void PushHostConnectedUDPCall(const SockAddr& addr,
                                 bool print_connect_progress);
   void PushDisconnectFromHostCall();
+
+  /// Drop the host connection now without waiting for the host to answer.
+  void PushDropHostConnectionCall();
   void PushDisconnectedFromHostCall();
   auto GetPrintUDPConnectProgress() const -> bool {
     return print_udp_connect_progress_;

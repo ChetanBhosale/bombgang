@@ -12,6 +12,8 @@
 #include "ballistica/core/core.h"
 #include "ballistica/core/support/core_config.h"
 #include "ballistica/core/platform/platform.h"
+#include "ballistica/classic/support/classic_app_mode.h"
+#include "ballistica/scene_v1/connection/connection_set.h"
 #include "ballistica/base/base.h"
 #include "ballistica/base/graphics/graphics.h"
 #include "ballistica/base/graphics/graphics_server.h"
@@ -242,6 +244,16 @@ extern "C" {
 EMSCRIPTEN_KEEPALIVE void web_set_player_name(const char* name) {
   if (ballistica::core::g_core && name && *name) {
     ballistica::core::g_core->platform->SetDeviceName(name);
+  }
+}
+
+// The page learned the host is gone; leave the match without waiting for it.
+EMSCRIPTEN_KEEPALIVE void web_drop_host_connection() {
+  if (!ballistica::base::g_base) {
+    return;
+  }
+  if (auto* appmode = ballistica::classic::ClassicAppMode::GetActive()) {
+    appmode->connections()->PushDropHostConnectionCall();
   }
 }
 
