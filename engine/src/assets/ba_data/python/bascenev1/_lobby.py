@@ -301,6 +301,9 @@ class Chooser:
         dprofilename = app.config.get('Default Player Profiles', {}).get(
             inputdevice.name + ' ' + inputdevice.unique_identifier
         )
+        # A remembered random profile should not hide the picked name.
+        if dprofilename == '_random' and '__account__' in profilenames:
+            dprofilename = '__account__'
         if dprofilename is not None and dprofilename in profilenames:
             # If we got '__account__' and its local and we haven't marked
             # anyone as the 'account profile' device yet, mark this guy as
@@ -481,6 +484,15 @@ class Chooser:
         # Add in a random one so we're ok even if there's no user profiles.
         self._profiles['_random'] = {}
 
+        # Guests have no account profile; give them one so they play
+        # under the name they picked.
+        if '__account__' not in self._profiles:
+            self._profiles['__account__'] = {
+                'character': 'Spaz',
+                'color': [0.5, 0.25, 1.0],
+                'highlight': [0.5, 0.25, 1.0],
+            }
+
         # In kiosk mode we disable account profiles to force random.
         variant = babase.app.env.variant
         vart = type(variant)
@@ -582,8 +594,8 @@ class Chooser:
                 clamp = True
 
         if clamp:
-            if len(name) > 10:
-                name = name[:10] + '...'
+            if len(name) > 16:
+                name = name[:16] + '...'
         return name
 
     def _set_ready(self, ready: bool) -> None:

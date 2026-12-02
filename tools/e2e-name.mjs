@@ -1,5 +1,6 @@
 // Player name: create, join by code and join by link each ask for a name first,
-// the name is saved in the browser, and the host sees every chosen name in game.
+// the name is saved in the browser, and the host sees every chosen name in the
+// room list and on the characters in the match.
 // Needs the built page on BASE and the room server on 127.0.0.1:9000.
 import { chromium } from 'playwright-core'
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
@@ -33,6 +34,22 @@ async function roster(host) {
 _baplus.web_js_run('window.__roster = ' + json.dumps(json.dumps([r['display_string'] for r in bs.get_game_roster()])))`)
   await sleep(500)
   return JSON.parse(await host.evaluate(() => window.__roster))
+}
+async function ingame(host) {
+  await py(host, `import json, _baplus, bascenev1 as bs
+s = bs.get_foreground_host_session()
+_baplus.web_js_run('window.__ingame = ' + json.dumps(json.dumps([sp.getname(full=True) for sp in s.sessionplayers])))`)
+  await sleep(500)
+  return JSON.parse(await host.evaluate(() => window.__ingame))
+}
+async function pressJoin(pages) {
+  for (const p of pages) {
+    await p.mouse.click(480, 270)
+    await p.keyboard.press('Space')
+    await sleep(1500)
+    await p.keyboard.press('p')
+    await sleep(1500)
+  }
 }
 const join = (p, code) => py(p, `from bauiv1lib import bgrooms as r\nr.join_room('${code}')`)
 
@@ -70,6 +87,12 @@ console.log('roster', JSON.stringify(names))
 check(['Alice', 'Bob', 'Carol'].every((n) => names.includes(n)), 'host sees Alice, Bob and Carol')
 check(!names.includes('Web Browser'), 'nobody shows as Web Browser')
 
+await pressJoin([host, bob, carol])
+await sleep(5000)
+let players = await ingame(host)
+console.log('characters', JSON.stringify(players))
+check(['Alice', 'Bob', 'Carol'].every((n) => players.includes(n)) && players.length === 3, 'characters in the match use the picked names')
+
 await bob.reload()
 await bob.waitForFunction(() => document.getElementById('loading-overlay').classList.contains('hidden'), null, { timeout: 300000 })
 await sleep(8000)
@@ -89,6 +112,11 @@ await sleep(15000)
 names = await roster(host)
 console.log('roster', JSON.stringify(names))
 check(names.includes('Bobby') && !names.includes('Bob'), 'a changed name shows in the next room')
+await pressJoin([bob])
+await sleep(5000)
+players = await ingame(host)
+console.log('characters', JSON.stringify(players))
+check(players.includes('Bobby') && !players.includes('Bob'), 'a changed name shows on the character in the next room')
 const ev = await bob.evaluate(() => window.__events.filter(([e]) => e === 'name_set').map(([, p]) => p))
 check(ev.length === 1 && ev[0].changed === true && !JSON.stringify(ev).includes('Bob'), 'name_set is tracked without the name')
 
