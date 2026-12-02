@@ -15,8 +15,9 @@ export function makeCode(random = Math.random) {
   return code
 }
 
+// Codes match however they are typed: any case, spaces or dashes inside.
 export function normalizeCode(code) {
-  return String(code || '').trim().toUpperCase()
+  return String(code || '').replace(/[^A-Za-z0-9]/g, '').toUpperCase()
 }
 
 export class Rooms {

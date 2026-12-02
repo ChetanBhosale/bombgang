@@ -172,3 +172,12 @@ test('claims need an id and drop names the game cannot show', () => {
   assert.equal(rooms.claim(r.code, { name: 'Bob' }).error, 'bad-request')
   assert.equal(claimView(rooms.claim(r.code, { id: 'x', name: '<b>💣</b>' })).hostName, '')
 })
+
+test('codes match in any case and ignore spaces and dashes', () => {
+  const rooms = new Rooms()
+  const r = rooms.create({})
+  const lower = r.code.toLowerCase()
+  for (const typed of [lower, ` ${lower} `, `${lower.slice(0, 3)} ${lower.slice(3)}`, `${r.code.slice(0, 3)}-${r.code.slice(3)}`]) {
+    assert.equal(rooms.get(typed)?.code, r.code, typed)
+  }
+})

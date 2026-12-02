@@ -201,9 +201,14 @@ def _start_room(settings: RoomSettings, take_over_code: str = '') -> None:
     bs.new_host_session(settings.sessiontype)
 
 
+def clean_code(code: str) -> str:
+    """A room code in any case, with spaces or dashes dropped."""
+    return ''.join(ch for ch in code if ch.isascii() and ch.isalnum()).upper()
+
+
 def join_room(code: str, on_fail: Callable[[str], None] | None = None) -> None:
     """Connect to a room by its code, then join the host's party."""
-    code = code.strip().upper()
+    code = clean_code(code)
     if not code:
         bui.screenmessage('Enter a room code.', color=(1, 0.3, 0.3))
         return
@@ -720,7 +725,7 @@ class JoinRoomWindow(_BGWindow):
             size=(320, 70),
             text='',
             editable=True,
-            max_chars=6,
+            max_chars=12,
             scale=1.6,
             h_align='center',
             v_align='center',

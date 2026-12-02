@@ -899,9 +899,14 @@ startGame().catch(function(e) { window.bgTrack('game_load_failed', { error: Stri
     });
   };
 
+  window.bgCleanCode = function(code) {
+    return String(code || '').replace(/[^A-Za-z0-9]/g, '').toUpperCase();
+  };
+
   window.bgJoinRoom = function(code, retries) {
     window.bgLeaveRoom();
-    lastJoinCode = String(code || '').toUpperCase();
+    code = window.bgCleanCode(code);
+    lastJoinCode = code;
     joinVia = retries ? 'handover' : (lastJoinCode === urlRoomCode ? 'link' : 'code');
     retries = retries || 0;
     var attempt = function() {
@@ -1026,7 +1031,7 @@ startGame().catch(function(e) { window.bgTrack('game_load_failed', { error: Stri
   // ?room=CODE opens that room once the menu is up.
   var params = new URLSearchParams(window.location.search);
   var urlRoom = params.get('room');
-  if (urlRoom) window._bgRoomFromUrl = urlRoom.trim().toUpperCase();
+  if (urlRoom) window._bgRoomFromUrl = window.bgCleanCode(urlRoom);
   var urlRoomCode = window._bgRoomFromUrl || '';
 
   // Paste into the focused game text box. The game ignores text while Cmd or
