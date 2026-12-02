@@ -456,7 +456,7 @@ class CreateRoomWindow(_BGWindow):
         for key, label in rows:
             bui.textwidget(
                 parent=self._root_widget,
-                position=(width * 0.5 - 60, y + 25),
+                position=(200, y + 25),
                 size=(0, 0),
                 text=label,
                 scale=1.0,
@@ -466,13 +466,42 @@ class CreateRoomWindow(_BGWindow):
             )
             self._value_buttons[key] = bui.buttonwidget(
                 parent=self._root_widget,
-                position=(width * 0.5 - 30, y),
-                size=(360, 50),
+                position=(225, y),
+                size=(320, 50),
                 autoselect=True,
                 label='',
                 on_activate_call=bui.CallPartial(self._cycle, key),
             )
             y -= 65
+
+        # Map preview: the chosen map, or every map in turn for rotate.
+        prev_w, prev_h = 300.0, 146.0
+        prev_x, prev_y = 570.0, height - 400
+        self._map_image = bui.imagewidget(
+            parent=self._root_widget,
+            position=(prev_x, prev_y),
+            size=(prev_w, prev_h),
+            mesh_opaque=bui.getmesh('level_select_button_opaque'),
+            mesh_transparent=bui.getmesh('level_select_button_transparent'),
+            mask_texture=bui.gettexture('mapPreviewMask'),
+        )
+        self._map_caption = bui.textwidget(
+            parent=self._root_widget,
+            position=(prev_x + prev_w * 0.5, prev_y - 22),
+            size=(0, 0),
+            text='',
+            scale=0.9,
+            maxwidth=prev_w,
+            color=(0.8, 0.85, 0.9),
+            h_align='center',
+            v_align='center',
+        )
+        self._preview_maps: list[str] = []
+        self._preview_index = 0
+        self._preview_map = ''
+        self._preview_timer = bui.AppTimer(
+            1.5, bui.WeakCallStrict(self._next_preview), repeat=True
+        )
 
         create = bui.buttonwidget(
             parent=self._root_widget,
@@ -540,6 +569,39 @@ class CreateRoomWindow(_BGWindow):
         }
         for key, btn in self._value_buttons.items():
             bui.buttonwidget(edit=btn, label=labels[key])
+        self._preview_maps = (
+            s.available_maps() if s.map_name == ALL_MAPS else [s.map_name]
+        )
+        self._preview_index = 0
+        self._show_preview()
+
+    def _show_preview(self) -> None:
+        if not self._map_image or not self._preview_maps:
+            return
+        count = len(self._preview_maps)
+        index = self._preview_index % count
+        name = self._preview_maps[index]
+        tex = bs.get_map_class(name).get_preview_texture_name()
+        if tex is not None:
+            bui.imagewidget(edit=self._map_image, texture=bui.gettexture(tex))
+        caption = bui.Lstr(translate=('mapsNames', name))
+        if count > 1:
+            caption = bui.Lstr(
+                value='${M} (${I} of ${N})',
+                subs=[
+                    ('${M}', caption),
+                    ('${I}', str(index + 1)),
+                    ('${N}', str(count)),
+                ],
+            )
+        self._preview_map = name
+        bui.textwidget(edit=self._map_caption, text=caption)
+
+    def _next_preview(self) -> None:
+        if len(self._preview_maps) < 2:
+            return
+        self._preview_index += 1
+        self._show_preview()
 
     def _create(self) -> None:
         if not self.main_window_has_control():
