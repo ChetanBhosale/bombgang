@@ -2,5 +2,5 @@
   "name": "bombgang-site",
   "private": true,
   "type": "module",
-  "scripts": { "build": "node build.mjs", "test": "node --test test/*.test.mjs" }
+  "scripts": { "build": "node build.mjs", "test": "node --test test/*.test.mjs", "ai-check": "node tools/ai-visibility/run.mjs" }
 }
