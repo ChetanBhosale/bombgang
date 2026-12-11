@@ -855,7 +855,7 @@ void TouchInput::ApplyAppConfig() {
   } else {
     g_core->logging->Log(LogName::kBaInput, LogLevel::kError,
                          "Invalid touch-movement-type: " + touch_movement_type);
-    movement_control_type_ = TouchInput::MovementControlType::kSwipe;
+    movement_control_type_ = TouchInput::MovementControlType::kJoystick;
   }
   std::string touch_action_type =
       g_base->app_config->Resolve(AppConfig::StringID::kTouchActionControlType);

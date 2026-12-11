@@ -97,6 +97,7 @@ jobs:
             engine/ballisticakit-web/build/BallisticaKit.wasm
             engine/ballisticakit-web/build/BallisticaKit.data
             engine/ballisticakit-web/build/peerjs.min.js
+            engine/ballisticakit-web/build/manifest.webmanifest
             engine/ballisticakit-web/build/spinner*_preview.png
 
   deploy:

@@ -3,6 +3,8 @@
 #if BA_PLATFORM_WEB
 #include "ballistica/core/platform/web/platform_web.h"
 
+#include <emscripten.h>
+
 #include <list>
 #include <string>
 
@@ -33,8 +35,11 @@ auto PlatformWeb::GetDeviceUUIDInputs() -> std::list<std::string> {
 }
 
 auto PlatformWeb::DoHasTouchScreen() -> bool {
-  // Assume no touch screen by default; can be detected via JS later.
-  return false;
+  return EM_ASM_INT({
+           return (navigator.maxTouchPoints > 0 || 'ontouchstart' in window)
+                      ? 1
+                      : 0;
+         }) != 0;
 }
 
 auto PlatformWeb::GetLegacyPlatformName() -> std::string { return "web"; }

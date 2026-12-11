@@ -3,16 +3,19 @@
 <head>
 <meta charset="utf-8">
 <title>Play BombSquad Online Free | BombGang</title>
-<meta name="description" content="Play BombSquad free in your browser. Create a room, send the link and fight your friends with up to 8 players.">
+<meta name="description" content="Play BombSquad free in your browser. Create a room, send the link and fight your friends with up to 12 players.">
 <link rel="canonical" href="https://playbombsquad.com/play/">
 <link rel="icon" href="/img/icon.png">
 <script src="/ph.js"></script>
 <script>window.bgTrack = window.bgTrack || function () {};</script>
 <script src="peerjs.min.js"></script>
-<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="manifest" href="manifest.webmanifest">
 <style>
   * { margin: 0; padding: 0; box-sizing: border-box; }
-  html, body { width: 100%; height: 100%; overflow: hidden; background: #000; }
+  html, body { width: 100%; height: 100%; height: 100dvh; overflow: hidden; background: #000; }
 
   #loading-overlay {
     position: fixed; inset: 0; z-index: 100;
@@ -42,13 +45,20 @@
   }
 
   #room-bar {
-    position: fixed; bottom: 10px; left: 50%; transform: translateX(-50%);
-    z-index: 50; display: flex; gap: 14px; align-items: center;
+    position: fixed; bottom: max(10px, env(safe-area-inset-bottom)); left: 50%; transform: translateX(-50%);
+    z-index: 50; display: flex; flex-wrap: wrap; justify-content: center; gap: 14px; align-items: center; max-width: calc(100vw - 20px);
     padding: 6px 8px 6px 16px; border-radius: 20px;
     background: rgba(20, 16, 40, 0.75); color: #fff;
     font: 14px/1 -apple-system, system-ui, sans-serif;
   }
   #room-bar.hidden { display: none; }
+  #screen-controls { position: fixed; top: max(10px, env(safe-area-inset-top)); right: max(10px, env(safe-area-inset-right)); z-index: 60; display: flex; gap: 8px; font: 14px/1 -apple-system, system-ui, sans-serif; }
+  #screen-controls button { border: 1px solid rgba(255,255,255,.28); border-radius: 18px; padding: 9px 12px; cursor: pointer; background: rgba(20,16,40,.78); color: #fff; font: inherit; }
+  #orientation-hint { display: none; position: fixed; left: 50%; bottom: max(16px, env(safe-area-inset-bottom)); transform: translateX(-50%); z-index: 55; padding: 8px 12px; border-radius: 16px; background: rgba(20,16,40,.78); color: #fff; font: 13px/1.2 -apple-system,system-ui,sans-serif; }
+  @media (orientation: portrait) and (max-width: 900px) { #orientation-hint { display: block; } }
+  #install-help { display: none; position: fixed; inset: 0; z-index: 250; align-items: center; justify-content: center; padding: 24px; background: rgba(10,8,24,.8); color: white; font: 16px/1.5 -apple-system,system-ui,sans-serif; }
+  #install-help.open { display: flex; }
+  #install-help section { max-width: 380px; padding: 24px; border-radius: 16px; background: #221c44; }
   #room-bar b { letter-spacing: 2px; font-size: 16px; }
   #room-count { opacity: 0.7; }
   #room-copy {
@@ -58,6 +68,12 @@
   #room-name {
     border: 0; background: none; color: #fff; opacity: 0.7; cursor: pointer;
     font: inherit; text-decoration: underline;
+  }
+  @media (max-width: 600px) {
+    #room-bar { gap: 7px; padding: 6px 8px; font-size: 12px; }
+    #room-copy { padding: 7px 8px; }
+    #room-name { font-size: 11px; }
+    #room-code { letter-spacing: 1px !important; }
   }
 
   #name-overlay {
@@ -84,7 +100,10 @@
     background: #3fae5a; color: #fff; font: inherit; font-weight: 700;
   }
   canvas.emscripten {
-    display: block; width: 100%; height: 100%;
+    display: block;
+    width: calc(100% - env(safe-area-inset-left) - env(safe-area-inset-right));
+    height: calc(100% - env(safe-area-inset-top) - env(safe-area-inset-bottom));
+    margin-left: env(safe-area-inset-left); margin-top: env(safe-area-inset-top);
     background: #000; border: 0; outline: 0;
   }
 
@@ -114,6 +133,9 @@
   <button id="room-name" onclick="bgAskName()">Change name</button>
   <button id="room-copy" onclick="bgCopyInvite()">Copy invite link</button>
 </div>
+<div id="orientation-hint">Rotate to landscape for the best controls</div>
+<div id="screen-controls"><button id="fullscreen-toggle" type="button">Fullscreen</button><button id="install-toggle" type="button">Install</button></div>
+<div id="install-help" role="dialog" aria-modal="true"><section><b>Play full screen</b><p id="install-instructions">In Safari, tap Share, then Add to Home Screen. Open BombGang from the new Home Screen icon for an app-like full-screen view.</p><button id="install-close" type="button">Got it</button></section></div>
 <canvas class="emscripten" id="canvas" oncontextmenu="event.preventDefault()" tabindex="-1"></canvas>
 
 
@@ -568,6 +590,7 @@ startGame().catch(function(e) { window.bgTrack('game_load_failed', { error: Stri
   var gameConn = null;
   var hostPeer = null;
   var hostConns = {};
+  var openingConns = {};
   var portByPeer = {};
   var nextPort = 50000;
 
@@ -659,10 +682,12 @@ startGame().catch(function(e) { window.bgTrack('game_load_failed', { error: Stri
     return Object.keys(hostConns).length;
   };
 
-  // Host: accept up to 7 joining browsers.
+  var ROOM_FULL = 'bombgang-room-full-v1';
+
+  // Host: the host plus joining browsers share the room player limit.
   window.startP2PHost = function(callback, wantedId, takenTries) {
     if (hostPeer) { hostPeer.destroy(); hostPeer = null; }
-    hostConns = {}; portByPeer = {};
+    hostConns = {}; openingConns = {}; portByPeer = {};
 
     var id = wantedId || ('bg' + Math.random().toString(36).substr(2, 8));
     console.log('[p2p] Creating host peer:', id);
@@ -678,23 +703,27 @@ startGame().catch(function(e) { window.bgTrack('game_load_failed', { error: Stri
     });
 
     hostPeer.on('connection', function(conn) {
-      if (Object.keys(hostConns).length >= (window._bgMaxJoiners || 7)) {
+      if (Object.keys(hostConns).length + Object.keys(openingConns).length >= (window._bgMaxJoiners || 7)) {
         console.warn('[p2p] Room full, refusing', conn.peer);
-        conn.on('open', function() { conn.close(); });
+        conn.on('open', function() { conn.send(ROOM_FULL); setTimeout(function() { conn.close(); }, 100); });
         return;
       }
+      openingConns[conn.peer] = conn;
       var port = portByPeer[conn.peer] || (portByPeer[conn.peer] = nextPort++);
       console.log('[p2p] Incoming connection from', conn.peer, 'port', port);
       conn.on('open', function() {
+        delete openingConns[conn.peer];
         console.log('[p2p] DataChannel open with', conn.peer);
         hostConns[port] = conn;
       });
       conn.on('data', function(data) { feedPacket(data, port); });
       conn.on('close', function() {
+        delete openingConns[conn.peer];
         console.log('[p2p] DataChannel closed', conn.peer);
         if (hostConns[port] === conn) delete hostConns[port];
       });
       conn.on('error', function(err) {
+        delete openingConns[conn.peer];
         console.warn('[p2p] DataChannel error:', err.type || err);
       });
     });
@@ -737,6 +766,7 @@ startGame().catch(function(e) { window.bgTrack('game_load_failed', { error: Stri
         if (callback) callback(true);
       });
       conn.on('data', function(data) {
+        if (data === ROOM_FULL) { if (callback) { callback(false, 'full'); callback = null; } return; }
         if (data === HOST_LEFT) { window.bgHostLost && window.bgHostLost('host_left'); return; }
         feedPacket(data, HOST_PORT);
       });
@@ -795,7 +825,7 @@ startGame().catch(function(e) { window.bgTrack('game_load_failed', { error: Stri
   window.disconnectP2P = function() {
     if (gameConn) { var old = gameConn; gameConn = null; old.close(); }
     if (hostPeer) { hostPeer.destroy(); hostPeer = null; }
-    hostConns = {}; portByPeer = {};
+    hostConns = {}; openingConns = {}; portByPeer = {};
   };
 
   // ---- Rooms: create, join, Join Global, heartbeat, room bar ----
@@ -840,7 +870,7 @@ startGame().catch(function(e) { window.bgTrack('game_load_failed', { error: Stri
     var n = room.host ? (window.p2pPlayerCount() + 1) : null;
     document.getElementById('room-code').textContent = room.code;
     document.getElementById('room-count').textContent =
-      n ? (n + '/' + room.max + ' players') : '';
+      n ? (n === 1 ? 'Waiting for players (' + n + '/' + room.max + ')' : n + '/' + room.max + ' players') : '';
     bar.classList.remove('hidden');
   }
 
@@ -926,7 +956,7 @@ startGame().catch(function(e) { window.bgTrack('game_load_failed', { error: Stri
             // The new host is still opening the room.
             setTimeout(attempt, 2000);
           } else {
-            setResult(why === 'peer-unavailable' ? 'not-found' : 'network');
+            setResult(why === 'full' ? 'full' : why === 'peer-unavailable' ? 'not-found' : 'network');
           }
         });
       }).catch(function() { setResult('network'); });
@@ -1054,6 +1084,58 @@ startGame().catch(function(e) { window.bgTrack('game_load_failed', { error: Stri
     if (!ev.metaKey && !ev.ctrlKey) setTimeout(flushPaste, 0);
   });
 })();
+</script>
+<script>
+  (function() {
+    var toggle = document.getElementById('fullscreen-toggle');
+    var install = document.getElementById('install-toggle');
+    var help = document.getElementById('install-help');
+    var standalone = window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone;
+    var ios = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+    var deferredInstall = null;
+    if (standalone) install.hidden = true;
+    if (!standalone && !ios) install.hidden = true;
+    if (ios && !standalone) install.textContent = 'Add to Home Screen';
+    window.addEventListener('beforeinstallprompt', function(event) {
+      event.preventDefault();
+      deferredInstall = event;
+      install.hidden = false;
+      install.textContent = 'Install';
+    });
+    var showInstallHelp = function() {
+      document.getElementById('install-instructions').textContent = standalone
+        ? 'BombGang is using the available screen area in this installed app.'
+        : ios
+          ? 'In Safari, tap Share, then Add to Home Screen. Open BombGang from the new Home Screen icon for an app-like full-screen view.'
+          : 'Use your browser menu to install BombGang. Open it from your apps for an app-like full-screen view.';
+      help.classList.add('open');
+    };
+    toggle.addEventListener('click', function() {
+      if (document.fullscreenElement) {
+        if (document.exitFullscreen) document.exitFullscreen().catch(function() {});
+        return;
+      }
+      var target = document.documentElement;
+      if (target.requestFullscreen) {
+        target.requestFullscreen().then(function() {
+          if (screen.orientation && screen.orientation.lock) {
+            screen.orientation.lock('landscape').catch(function() {});
+          }
+        }).catch(showInstallHelp);
+      } else {
+        showInstallHelp();
+      }
+    });
+    document.addEventListener('fullscreenchange', function() {
+      toggle.textContent = document.fullscreenElement ? 'Exit Fullscreen' : 'Fullscreen';
+    });
+    install.addEventListener('click', function() {
+      if (!deferredInstall) return showInstallHelp();
+      deferredInstall.prompt();
+      deferredInstall.userChoice.finally(function() { deferredInstall = null; });
+    });
+    document.getElementById('install-close').addEventListener('click', function() { help.classList.remove('open'); });
+  })();
 </script>
 </body>
 </html>

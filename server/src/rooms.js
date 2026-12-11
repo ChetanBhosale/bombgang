@@ -2,7 +2,7 @@
 export const CODE_ALPHABET = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789'
 export const CODE_LENGTH = 6
 export const ROOM_TTL_MS = 90_000
-export const MAX_PLAYERS = 8
+export const MAX_PLAYERS = 12
 // After the host leaves, the room waits this long for a player to take over.
 export const HANDOVER_MS = 60_000
 // The first player to take over keeps the room this long before anyone else can.
@@ -186,9 +186,11 @@ export function cleanSettings(settings) {
 }
 
 function buildRoom(code, { isPublic = false, game = '', teams = false, max = MAX_PLAYERS, settings, hostName } = {}, lastBeat) {
+  const clean = cleanSettings(settings)
+  if (isPublic) clean.bots = false
   return {
     code,
-    settings: cleanSettings(settings),
+    settings: clean,
     hostName: cleanName(hostName),
     isPublic: Boolean(isPublic),
     game: String(game ?? '').slice(0, 40),

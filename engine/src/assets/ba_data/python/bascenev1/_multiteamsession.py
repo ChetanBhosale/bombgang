@@ -167,9 +167,9 @@ class MultiTeamSession(Session):
     def get_max_players(self) -> int:
         """Return max number of Players allowed to join the game at once."""
         if self.use_teams:
-            val = babase.app.config.get('Team Game Max Players', 8)
+            val = babase.app.config.get('Team Game Max Players', 12)
         else:
-            val = babase.app.config.get('Free-for-All Max Players', 8)
+            val = babase.app.config.get('Free-for-All Max Players', 12)
         assert isinstance(val, int)
         return val
 

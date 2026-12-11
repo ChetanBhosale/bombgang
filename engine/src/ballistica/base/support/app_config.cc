@@ -192,7 +192,7 @@ void AppConfig::SetupEntries_() {
   string_entries_[StringID::kTouchActionControlType] =
       StringEntry("Touch Action Control Type", "buttons");
   string_entries_[StringID::kTouchMovementControlType] =
-      StringEntry("Touch Movement Control Type", "swipe");
+      StringEntry("Touch Movement Control Type", "joystick");
   string_entries_[StringID::kGraphicsQuality] =
       StringEntry("Graphics Quality", "Auto");
   string_entries_[StringID::kTextureQuality] =

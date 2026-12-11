@@ -102,7 +102,7 @@ class Session:
         team_names: Sequence[str] | None = None,
         team_colors: Sequence[Sequence[float]] | None = None,
         min_players: int = 1,
-        max_players: int = 8,
+        max_players: int = 12,
         submit_score: bool = True,
     ):
         """Instantiate a session.

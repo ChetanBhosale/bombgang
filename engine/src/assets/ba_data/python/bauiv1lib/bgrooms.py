@@ -67,9 +67,9 @@ class RoomSettings:
     game_type: str = GAME_TYPES[0]
     teams: bool = False
     map_name: str = ALL_MAPS
-    max_players: int = 8
+    max_players: int = 12
     public: bool = False
-    bots: bool = True
+    bots: bool = False
     extra: dict[str, Any] = field(default_factory=dict)
 
     @property
@@ -96,6 +96,7 @@ class RoomSettings:
 
     def fix(self) -> None:
         """Keep choices valid after another choice changed."""
+        self.max_players = min(12, max(2, int(self.max_players)))
         games = self.available_game_types()
         if self.game_type not in games and games:
             self.game_type = games[0]
@@ -153,12 +154,54 @@ def _with_name(then: Callable[[], None]) -> None:
     _NameWait(then)
 
 
+class _AutoJoinPlayer:
+    """Request one lobby player after a room session becomes available."""
+
+    _active: _AutoJoinPlayer | None = None
+
+    def __init__(
+        self, client: bool, device: bs.InputDevice | None = None
+    ) -> None:
+        if _AutoJoinPlayer._active is not None:
+            _AutoJoinPlayer._active._timer = None
+        _AutoJoinPlayer._active = self
+        self._client = client
+        self._device = device
+        self._timer = bui.AppTimer(0.25, self._poll, repeat=True)
+
+    def _poll(self) -> None:
+        if self._client:
+            if bs.get_connection_to_host_info_2() is None:
+                return
+        elif bs.getsession() is None:
+            return
+
+        device = self._device
+        if device is None or not device.exists() or device.is_remote_client:
+            device = bs.get_main_ui_input_device()
+        if device is None or device.is_remote_client:
+            device = bs.getinputdevice('TouchScreen', '#1', doraise=False)
+        if device is None:
+            device = bs.getinputdevice('Keyboard', '#1', doraise=False)
+        if device is None:
+            return
+
+        self._timer = None
+        _AutoJoinPlayer._active = None
+        if not device.is_attached_to_player():
+            device.request_player()
+
+
 def start_room(settings: RoomSettings) -> None:
     """Start the host session for a room and open it to joiners."""
     _with_name(lambda: _start_room(settings))
 
 
 def _start_room(settings: RoomSettings, take_over_code: str = '') -> None:
+    device = bs.get_main_ui_input_device()
+    settings.fix()
+    if settings.public:
+        settings.bots = False
     cfg = bui.app.config
     if settings.teams:
         playlists_key = 'Team Tournament Playlists'
@@ -172,6 +215,8 @@ def _start_room(settings: RoomSettings, take_over_code: str = '') -> None:
     playlists[ROOM_PLAYLIST_NAME] = settings.playlist()
     cfg[selection_key] = ROOM_PLAYLIST_NAME
     cfg[randomize_key] = settings.map_name == ALL_MAPS
+    cfg['Team Game Max Players'] = settings.max_players
+    cfg['Free-for-All Max Players'] = settings.max_players
     # Rooms go straight to the match; How to Play covers the tutorial.
     cfg['Show Tutorial'] = False
     cfg.commit()
@@ -199,6 +244,7 @@ def _start_room(settings: RoomSettings, take_over_code: str = '') -> None:
         f' {json.dumps(take_over_code)});'
     )
     bs.new_host_session(settings.sessiontype)
+    _AutoJoinPlayer(client=False, device=device)
 
 
 def clean_code(code: str) -> str:
@@ -245,6 +291,7 @@ class _JoinPoller:
         _JoinPoller._active = self
         self._on_fail = on_fail
         self._global = global_mode
+        self._device = bs.get_main_ui_input_device()
         self._tries = 0
         _js('window._bgJoinResult = "";')
         self._timer = bui.AppTimer(0.25, self._poll, repeat=True)
@@ -265,15 +312,16 @@ class _JoinPoller:
         if result == 'ok':
             bui.screenmessage('Connected!', color=(0.3, 1, 0.3))
             bs.connect_to_party('127.0.0.1', port=HOST_PORT)
+            _AutoJoinPlayer(client=True, device=self._device)
             return
         if result == 'create' and self._global:
-            settings = RoomSettings(public=True)
+            settings = RoomSettings(public=True, bots=False)
             settings.fix()
             start_room(settings)
             return
         messages = {
             'not-found': 'Room not found. Check the code.',
-            'full': 'That room is full.',
+            'full': 'Room full.',
             'timeout': 'Could not connect. Try again.',
             'network': 'Could not connect. Check your internet.',
         }
@@ -439,9 +487,9 @@ class RoomsPlayWindow(_BGWindow):
         items = [
             ('Join Global', 'Play with anyone online', self._global,
              (0.25, 0.65, 0.35)),
-            ('Create Room', 'Pick the game and invite friends',
-             self._create, (0.35, 0.45, 0.85)),
-            ('Join Room', 'Enter a room code', self._join,
+            ('Play with Friends', 'Create a private room or join by code',
+             self._friends, (0.35, 0.45, 0.85)),
+            ('Play with Bots', 'Choose a map and play solo', self._bots,
              (0.75, 0.5, 0.25)),
         ]
         first = None
@@ -499,19 +547,66 @@ class RoomsPlayWindow(_BGWindow):
             return
         join_global()
 
-    def _create(self) -> None:
+    def _friends(self) -> None:
         if not self.main_window_has_control():
             return
-        self.main_window_replace(lambda: CreateRoomWindow())
+        self.main_window_replace(lambda: FriendsWindow())
+
+    def _bots(self) -> None:
+        if not self.main_window_has_control():
+            return
+        settings = RoomSettings(public=False, bots=True)
+        settings.fix()
+        maps = settings.available_maps()
+        if maps:
+            settings.map_name = maps[0]
+        self.main_window_replace(lambda: CreateRoomWindow(settings=settings))
+
+
+class FriendsWindow(_BGWindow):
+    """Create a private room or join one by code."""
+
+    def __init__(
+        self,
+        transition: str | None = 'in_right',
+        origin_widget: bui.Widget | None = None,
+    ):
+        width, height = 800.0, 460.0
+        super().__init__(**_base_window(width, height, transition, origin_widget))
+        self._add_header(width, height, 'Play with Friends')
+        create = bui.buttonwidget(
+            parent=self._root_widget,
+            position=(80, 120),
+            size=(300, 220),
+            autoselect=True,
+            button_type='square',
+            color=(0.35, 0.45, 0.85),
+            label='Create Private Room',
+            on_activate_call=self._create,
+        )
+        bui.buttonwidget(
+            parent=self._root_widget,
+            position=(420, 120),
+            size=(300, 220),
+            autoselect=True,
+            button_type='square',
+            color=(0.75, 0.5, 0.25),
+            label='Join by Code',
+            on_activate_call=self._join,
+        )
+        bui.containerwidget(edit=self._root_widget, selected_child=create)
+
+    def _create(self) -> None:
+        if self.main_window_has_control():
+            self.main_window_replace(lambda: CreateRoomWindow(settings=RoomSettings()))
 
     def _join(self) -> None:
-        if not self.main_window_has_control():
-            return
-        self.main_window_replace(lambda: JoinRoomWindow())
+        if self.main_window_has_control():
+            self.main_window_replace(lambda: JoinRoomWindow())
 
 
 class CreateRoomWindow(_BGWindow):
-    """Pick game type, teams, map, players, visibility and bots."""
+    """Pick game type, teams, map, and player limit for a private room."""
 
     _last: RoomSettings | None = None
 
@@ -519,14 +614,20 @@ class CreateRoomWindow(_BGWindow):
         self,
         transition: str | None = 'in_right',
         origin_widget: bui.Widget | None = None,
+        settings: RoomSettings | None = None,
     ):
         width, height = 900.0, 640.0
         super().__init__(
             **_base_window(width, height, transition, origin_widget)
         )
         self._width, self._height = width, height
-        self._add_header(width, height, 'Create Room')
-        self._settings = CreateRoomWindow._last or RoomSettings()
+        self._add_header(
+            width,
+            height,
+            'Choose a Map' if settings is not None and settings.bots else 'Create Private Room',
+        )
+        self._settings = settings or CreateRoomWindow._last or RoomSettings()
+        self._bots_mode = settings is not None and settings.bots
         self._settings.fix()
         self._value_buttons: dict[str, bui.Widget] = {}
 
@@ -535,8 +636,6 @@ class CreateRoomWindow(_BGWindow):
             ('game', 'Game'),
             ('map', 'Map'),
             ('players', 'Max players'),
-            ('public', 'Who can join'),
-            ('bots', 'Bots'),
         ]
         y = height - 150
         for key, label in rows:
@@ -596,7 +695,7 @@ class CreateRoomWindow(_BGWindow):
             autoselect=True,
             color=(0.25, 0.65, 0.35),
             textcolor=(1, 1, 1),
-            label='Create Room',
+            label='Start Bot Match' if self._bots_mode else 'Create Room',
             text_scale=1.3,
             on_activate_call=self._create,
         )
@@ -630,11 +729,7 @@ class CreateRoomWindow(_BGWindow):
             i = maps.index(s.map_name) if s.map_name in maps else 0
             s.map_name = maps[(i + 1) % len(maps)]
         elif key == 'players':
-            s.max_players = 2 if s.max_players >= 8 else s.max_players + 1
-        elif key == 'public':
-            s.public = not s.public
-        elif key == 'bots':
-            s.bots = not s.bots
+            s.max_players = 2 if s.max_players >= 12 else s.max_players + 1
         s.fix()
         bui.getsound('click01').play()
         self._refresh()
@@ -650,8 +745,6 @@ class CreateRoomWindow(_BGWindow):
                 else bui.Lstr(translate=('mapsNames', s.map_name))
             ),
             'players': str(s.max_players),
-            'public': 'Anyone (public)' if s.public else 'Only with code',
-            'bots': 'When you are alone' if s.bots else 'Off',
         }
         for key, btn in self._value_buttons.items():
             bui.buttonwidget(edit=btn, label=labels[key])
@@ -692,6 +785,8 @@ class CreateRoomWindow(_BGWindow):
     def _create(self) -> None:
         if not self.main_window_has_control():
             return
+        self._settings.public = False
+        self._settings.bots = self._bots_mode
         CreateRoomWindow._last = self._settings
         start_room(self._settings)
 
