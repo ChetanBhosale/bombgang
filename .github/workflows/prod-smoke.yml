@@ -4,6 +4,10 @@ name: Live game check
 on:
   schedule:
     - cron: '17 3 * * *'
+  pull_request:
+    paths:
+      - .github/workflows/prod-smoke.yml
+      - tools/e2e-mobile-rooms.mjs
   workflow_dispatch:
     inputs:
       joiners:
