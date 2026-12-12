@@ -56,9 +56,6 @@
   #screen-controls button { border: 1px solid rgba(255,255,255,.28); border-radius: 18px; padding: 9px 12px; cursor: pointer; background: rgba(20,16,40,.78); color: #fff; font: inherit; }
   #orientation-hint { display: none; position: fixed; left: 50%; bottom: max(16px, env(safe-area-inset-bottom)); transform: translateX(-50%); z-index: 55; padding: 8px 12px; border-radius: 16px; background: rgba(20,16,40,.78); color: #fff; font: 13px/1.2 -apple-system,system-ui,sans-serif; }
   @media (orientation: portrait) and (max-width: 900px) { #orientation-hint { display: block; } }
-  #install-help { display: none; position: fixed; inset: 0; z-index: 250; align-items: center; justify-content: center; padding: 24px; background: rgba(10,8,24,.8); color: white; font: 16px/1.5 -apple-system,system-ui,sans-serif; }
-  #install-help.open { display: flex; }
-  #install-help section { max-width: 380px; padding: 24px; border-radius: 16px; background: #221c44; }
   #room-bar b { letter-spacing: 2px; font-size: 16px; }
   #room-count { opacity: 0.7; }
   #room-copy {
@@ -134,8 +131,7 @@
   <button id="room-copy" onclick="bgCopyInvite()">Copy invite link</button>
 </div>
 <div id="orientation-hint">Rotate to landscape for the best controls</div>
-<div id="screen-controls"><button id="fullscreen-toggle" type="button">Fullscreen</button><button id="install-toggle" type="button">Install</button></div>
-<div id="install-help" role="dialog" aria-modal="true"><section><b>Play full screen</b><p id="install-instructions">In Safari, tap Share, then Add to Home Screen. Open BombGang from the new Home Screen icon for an app-like full-screen view.</p><button id="install-close" type="button">Got it</button></section></div>
+<div id="screen-controls"><button id="fullscreen-toggle" type="button" hidden>Fullscreen</button></div>
 <canvas class="emscripten" id="canvas" oncontextmenu="event.preventDefault()" tabindex="-1"></canvas>
 
 
@@ -348,12 +344,19 @@ async function startGame() {
     }
   };
 
-  canvasEl.width = window.innerWidth;
-  canvasEl.height = window.innerHeight;
-  window.addEventListener('resize', function() {
-    canvasEl.width = window.innerWidth;
-    canvasEl.height = window.innerHeight;
-  });
+  // The drawing buffer matches the canvas's on-screen size, including after rotation.
+  function fitCanvas() {
+    var w = canvasEl.clientWidth || window.innerWidth;
+    var h = canvasEl.clientHeight || window.innerHeight;
+    if (canvasEl.width !== w) canvasEl.width = w;
+    if (canvasEl.height !== h) canvasEl.height = h;
+  }
+  fitCanvas();
+  window.addEventListener('resize', fitCanvas);
+  window.addEventListener('orientationchange', function() { setTimeout(fitCanvas, 300); });
+  if (window.visualViewport) window.visualViewport.addEventListener('resize', fitCanvas);
+  document.addEventListener('fullscreenchange', fitCanvas);
+  document.addEventListener('webkitfullscreenchange', fitCanvas);
   window.addEventListener('beforeunload', function() {
     if (typeof FS !== 'undefined') FS.syncfs(false, function() {});
   });
@@ -1088,53 +1091,22 @@ startGame().catch(function(e) { window.bgTrack('game_load_failed', { error: Stri
 <script>
   (function() {
     var toggle = document.getElementById('fullscreen-toggle');
-    var install = document.getElementById('install-toggle');
-    var help = document.getElementById('install-help');
-    var standalone = window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone;
-    var ios = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
-    var deferredInstall = null;
-    if (standalone) install.hidden = true;
-    if (!standalone && !ios) install.hidden = true;
-    if (ios && !standalone) install.textContent = 'Add to Home Screen';
-    window.addEventListener('beforeinstallprompt', function(event) {
-      event.preventDefault();
-      deferredInstall = event;
-      install.hidden = false;
-      install.textContent = 'Install';
-    });
-    var showInstallHelp = function() {
-      document.getElementById('install-instructions').textContent = standalone
-        ? 'BombGang is using the available screen area in this installed app.'
-        : ios
-          ? 'In Safari, tap Share, then Add to Home Screen. Open BombGang from the new Home Screen icon for an app-like full-screen view.'
-          : 'Use your browser menu to install BombGang. Open it from your apps for an app-like full-screen view.';
-      help.classList.add('open');
-    };
+    var root = document.documentElement;
+    var request = root.requestFullscreen || root.webkitRequestFullscreen;
+    var exit = document.exitFullscreen || document.webkitExitFullscreen;
+    var current = function() { return document.fullscreenElement || document.webkitFullscreenElement; };
+    // iPhone Safari has no page fullscreen; there the game just fills the screen.
+    if (!request || document.fullscreenEnabled === false || (document.fullscreenEnabled === undefined && !document.webkitFullscreenEnabled)) return;
+    toggle.hidden = false;
     toggle.addEventListener('click', function() {
-      if (document.fullscreenElement) {
-        if (document.exitFullscreen) document.exitFullscreen().catch(function() {});
-        return;
-      }
-      var target = document.documentElement;
-      if (target.requestFullscreen) {
-        target.requestFullscreen().then(function() {
-          if (screen.orientation && screen.orientation.lock) {
-            screen.orientation.lock('landscape').catch(function() {});
-          }
-        }).catch(showInstallHelp);
-      } else {
-        showInstallHelp();
-      }
+      if (current()) { exit.call(document); return; }
+      var p = request.call(root);
+      var lock = function() { if (screen.orientation && screen.orientation.lock) screen.orientation.lock('landscape').catch(function() {}); };
+      if (p && p.then) p.then(lock).catch(function() {}); else lock();
     });
-    document.addEventListener('fullscreenchange', function() {
-      toggle.textContent = document.fullscreenElement ? 'Exit Fullscreen' : 'Fullscreen';
-    });
-    install.addEventListener('click', function() {
-      if (!deferredInstall) return showInstallHelp();
-      deferredInstall.prompt();
-      deferredInstall.userChoice.finally(function() { deferredInstall = null; });
-    });
-    document.getElementById('install-close').addEventListener('click', function() { help.classList.remove('open'); });
+    var label = function() { toggle.textContent = current() ? 'Exit Fullscreen' : 'Fullscreen'; };
+    document.addEventListener('fullscreenchange', label);
+    document.addEventListener('webkitfullscreenchange', label);
   })();
 </script>
 </body>

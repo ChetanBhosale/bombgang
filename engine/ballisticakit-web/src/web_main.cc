@@ -520,19 +520,22 @@ static void MainLoopCallback() {
     adapter->ProcessMainRunnables();
   }
 
-  // 2. Set screen resolution once + update canvas size for input.
-  if (g_has_graphics && !g_screen_set) {
+  // 2. Follow the canvas size, so rotating a phone or resizing the window
+  // redraws at the new size instead of in a corner.
+  if (g_has_graphics) {
     double css_w, css_h;
     emscripten_get_element_css_size("#canvas", &css_w, &css_h);
-    if (css_w > 1 && css_h > 1) {
+    int w = static_cast<int>(css_w);
+    int h = static_cast<int>(css_h);
+    if (w > 1 && h > 1 && (!g_screen_set || w != g_canvas_w || h != g_canvas_h)) {
+      bool first = !g_screen_set;
       g_screen_set = true;
-      g_canvas_w = static_cast<int>(css_w);
-      g_canvas_h = static_cast<int>(css_h);
-      auto pw = static_cast<float>(css_w);
-      auto ph = static_cast<float>(css_h);
-      printf("[web] Screen: %.0f x %.0f\n", pw, ph);
-      g_base->graphics->SetScreenResolution(pw, ph);
-      g_base->Reset();
+      g_canvas_w = w;
+      g_canvas_h = h;
+      printf("[web] Screen: %d x %d\n", w, h);
+      g_base->graphics->SetScreenResolution(static_cast<float>(w),
+                                            static_cast<float>(h));
+      if (first) g_base->Reset();
     }
   }
 
