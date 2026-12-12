@@ -15,7 +15,7 @@ RSYNC=("$RSYNC_BIN" -az --delete -e "ssh -i $KEY")
 
 # Only the game files go to the public web folder.
 B="$ROOT/engine/ballisticakit-web/build"
-GAME_FILES=(index.html BallisticaKit.js BallisticaKit.wasm BallisticaKit.data peerjs.min.js)
+GAME_FILES=(index.html manifest.webmanifest BallisticaKit.js BallisticaKit.wasm BallisticaKit.data peerjs.min.js)
 for f in "${GAME_FILES[@]}"; do [ -f "$B/$f" ] || { echo "missing $B/$f"; exit 1; }; done
 STAGE="$(mktemp -d)"
 trap 'rm -rf "$STAGE"' EXIT

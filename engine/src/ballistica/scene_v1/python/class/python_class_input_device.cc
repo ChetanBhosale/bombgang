@@ -316,6 +316,14 @@ auto PythonClassInputDevice::DetachFromPlayer(PythonClassInputDevice* self)
   BA_PYTHON_CATCH;
 }
 
+auto PythonClassInputDevice::RequestPlayer(PythonClassInputDevice* self)
+    -> PyObject* {
+  BA_PYTHON_TRY;
+  self->GetInputDevice()->RequestPlayer();
+  Py_RETURN_NONE;
+  BA_PYTHON_CATCH;
+}
+
 auto PythonClassInputDevice::GetDefaultPlayerName(PythonClassInputDevice* self)
     -> PyObject* {
   BA_PYTHON_TRY;
@@ -455,6 +463,10 @@ auto PythonClassInputDevice::GetButtonName(PythonClassInputDevice* self,
 
 PyTypeObject PythonClassInputDevice::type_obj;
 PyMethodDef PythonClassInputDevice::tp_methods[] = {
+    {"request_player", (PyCFunction)RequestPlayer, METH_NOARGS,
+     "request_player() -> None\n"
+     "\n"
+     "Request a player for this input device."},
     {"detach_from_player", (PyCFunction)DetachFromPlayer, METH_NOARGS,
      "detach_from_player() -> None\n"
      "\n"

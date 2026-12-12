@@ -143,7 +143,7 @@ class TouchscreenSettingsWindow(bui.MainWindow):
             h_align='center',
             v_align='center',
         )
-        cur_val = bui.app.config.get('Touch Movement Control Type', 'swipe')
+        cur_val = bui.app.config.get('Touch Movement Control Type', 'joystick')
         bui.textwidget(
             parent=self._subcontainer,
             position=(h, v - 2),

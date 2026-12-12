@@ -49,15 +49,30 @@ test('pickPublic returns null when nothing has space', () => {
   assert.equal(rooms.pickPublic(), null)
 })
 
-test('max players is clamped to 2..8 and players to 1..max', () => {
+test('max players is clamped to 2..12 and players to 1..max', () => {
   const rooms = new Rooms()
-  assert.equal(rooms.create({ max: 50 }).max, 8)
+  assert.equal(rooms.create({ max: 50 }).max, 12)
   assert.equal(rooms.create({ max: 1 }).max, 2)
   const r = rooms.create({ max: 4 })
   rooms.beat(r.code, 99)
   assert.equal(r.players, 4)
   rooms.beat(r.code, 0)
   assert.equal(r.players, 1)
+})
+
+test('public rooms never retain bot settings', () => {
+  const rooms = new Rooms()
+  const r = rooms.create({ isPublic: true, settings: { bots: true } })
+  assert.equal(r.settings.bots, false)
+})
+
+test('a public room accepts twelve players and becomes full at twelve', () => {
+  const rooms = new Rooms()
+  const room = rooms.create({ isPublic: true, max: 12 })
+  rooms.beat(room.code, 12)
+  assert.equal(rooms.get(room.code).players, 12)
+  assert.equal(rooms.get(room.code).players >= rooms.get(room.code).max, true)
+  assert.equal(rooms.pickPublic(), null)
 })
 
 test('room stays while its host is online even without heartbeats', () => {
