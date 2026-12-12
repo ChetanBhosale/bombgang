@@ -2,6 +2,7 @@
 title: 10 Free Party Games to Play Online With Friends
 description: The best free party games to play online with friends. Brawlers, drawing games, hidden role games and more, all playable from a browser with one invite link.
 date: 2026-11-30
+updated: 2026-12-12
 image: /img/blog/party-games.jpg
 ---
 The best free party games to play online with friends are BombGang, Gartic Phone, skribbl.io, Codenames Online, Secret Hitler Online, Bonk.io, Smash Karts, Haxball, Poker Now and Board Game Arena. They are free, run in a browser, and are built for groups who want to laugh more than they want to win.
@@ -14,7 +15,7 @@ A good party game is easy to learn in one round, short enough for "one more", an
 
 | Game | Type | Group size |
 |---|---|---|
-| [BombGang](/play/) | Physics brawler | 2 to 8 |
+| [BombGang](/play/) | Physics brawler | Up to 12 |
 | Gartic Phone | Drawing telephone | Big groups |
 | skribbl.io | Draw and guess | Big groups |
 | Codenames Online | Team word game | 4 or more |
@@ -32,9 +33,9 @@ A good party game is easy to learn in one round, short enough for "one more", an
 [BombGang](/play/) is BombSquad in your browser, and BombSquad is one of the best party games ever made. Punch, grab, throw and blow up your friends. Hockey with bombs. Capture the Flag with bombs. Meteor Shower where the sky is bombs.
 
 - 13 modes, free-for-all or teams
-- Up to 8 players per room, joined with one invite link
-- Bots fill the room until your friends arrive
-- Free, no download, Chrome or Edge on a computer
+- Up to 12 players per room, joined with one invite link
+- Play with Bots when you want to practice alone
+- Free, no download, on a computer or a phone
 
 Learn the [game modes](/blogs/bombsquad-game-modes-explained/) and a few [tips and tricks](/blogs/bombsquad-tips-and-tricks/) to win your first party.
 
@@ -97,4 +98,4 @@ No. Every game on this list runs in a browser.
 
 ### How many people can play?
 
-It depends on the game. BombGang holds 2 to 8 players per room. Gartic Phone and skribbl.io handle bigger groups.
+It depends on the game. BombGang holds up to 12 players per room. Gartic Phone and skribbl.io handle bigger groups.

@@ -2,6 +2,7 @@
 title: BombSquad Game Modes Explained: Which One Should You Play?
 description: All 13 BombSquad game modes in the browser version, what each one is about, and which to pick for fighting friends, teams or a quick laugh.
 date: 2026-11-30
+updated: 2026-12-12
 ---
 BombSquad has 13 game modes in the browser version, and every room can run any of them. If you want to fight your friends, pick **Death Match** in Free-for-All: everyone is your enemy and the first to reach the kill target wins.
 
@@ -39,6 +40,6 @@ Pick **All maps (rotate)** to play every map the mode supports, one after anothe
 
 ## Bots
 
-If you are alone in a room, bots join so you have someone to fight. As soon as a friend joins, the bots leave and it is just you and your friends. You can also turn bots off in Create Room.
+Want to practice alone? Pick **Play with Bots**, choose a map, and bots join to fight you. Rooms with friends never have bots, so it is just you and your squad.
 
 [Start a room now](/play/) and try a few modes.

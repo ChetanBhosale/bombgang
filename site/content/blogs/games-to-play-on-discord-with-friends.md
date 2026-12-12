@@ -2,6 +2,7 @@
 title: Best Games to Play on a Discord Call With Friends (Free)
 description: Fun free games to play with friends on a Discord call. Drop a link in chat and play together while you talk, from party brawlers to drawing games.
 date: 2026-11-30
+updated: 2026-12-12
 image: /img/blog/discord-games.jpg
 ---
 The best games to play on a Discord call with friends are BombGang, Gartic Phone, skribbl.io, Codenames Online, Krunker, Smash Karts, Jackbox, Poker Now, GeoGuessr and Discord's own Activities. Most are free browser games, so everyone just clicks a link you drop in the chat.
@@ -29,11 +30,11 @@ You are already in the voice channel. Someone says "what do we play". Here is th
 
 ### 1. BombGang
 
-[BombGang](/play/) is BombSquad in your browser. Create a room, copy the invite link, paste it in your Discord chat. Everyone clicks it and joins your match. Up to 8 players, 13 modes, and constant yelling.
+[BombGang](/play/) is BombSquad in your browser. Create a room, copy the invite link, paste it in your Discord chat. Everyone clicks it and joins your match. Up to 12 players, 13 modes, and constant yelling.
 
 Why it is perfect for Discord: rounds are short, everyone is on the same screen, and the voice chat becomes half the game. "Who threw that bomb?" "Grab him, GRAB HIM." You get it.
 
-You need a computer with a keyboard. Here are the [controls](/blogs/bombsquad-keyboard-controls/) so nobody asks halfway through the round.
+It works on a computer or a phone. Here are the [keyboard controls](/blogs/bombsquad-keyboard-controls/) so nobody asks halfway through the round; phones get a joystick and buttons on screen.
 
 ### 2. Gartic Phone
 
@@ -73,10 +74,10 @@ Discord has games built into voice channels, like Poker Night, Chess in the Park
 
 ## How to start a BombGang match on Discord
 
-1. Open [playbombsquad.com/play](/play/) and click **Play**, then **Create Room**.
+1. Open [playbombsquad.com/play](/play/) and click **Play**, then **Play with Friends**, then **Create Private Room**.
 2. Click **Copy invite link**.
 3. Paste it in your Discord text channel.
-4. Friends click it and join. Bots fill in until everyone arrives.
+4. Friends click it and join. Their characters show up in the lobby on their own.
 
 ## Frequently asked questions
 
@@ -90,8 +91,8 @@ No. With browser games like BombGang, everyone joins from their own computer wit
 
 ### What is the best Discord game for a big group?
 
-Gartic Phone and skribbl.io handle big groups well. BombGang is best for up to 8 players in one match.
+Gartic Phone and skribbl.io handle big groups well. BombGang holds up to 12 players in one match.
 
 ### Can I play with friends on Discord if they are on a phone?
 
-For phone friends, pick Gartic Phone, skribbl.io, Codenames Online or Jackbox. BombGang needs a computer with a keyboard.
+Yes. BombGang works on phones with touch controls, so phone and computer players can share a room. Gartic Phone, skribbl.io, Codenames Online and Jackbox also work on phones.

@@ -2,6 +2,7 @@
 title: Best Browser Games to Play With Friends (Free, 2026)
 description: The best free browser games to play with friends online, ranked. Party brawlers, shooters, drawing games and board games you can start from a link in seconds.
 date: 2026-11-30
+updated: 2026-12-12
 image: /img/blog/browser-games-with-friends.jpg
 ---
 The best browser games to play with friends right now are BombGang, Krunker, Smash Karts, Shell Shockers, Bonk.io, Haxball, skribbl.io, Gartic Phone, Codenames Online and TETR.IO. They are all free, run in Chrome or Edge, and let you play together with a link or a room code.
@@ -14,7 +15,7 @@ Browser games got good. Some of them now run full game engines, with real physic
 
 | Game | Type | Why your friends will like it |
 |---|---|---|
-| [BombGang](/play/) | Party brawler | Real BombSquad in a browser, 13 modes, up to 8 players |
+| [BombGang](/play/) | Party brawler | Real BombSquad in a browser, 13 modes, up to 12 players, PC and phone |
 | Krunker | Shooter | Fast, smooth, private lobbies |
 | Smash Karts | Kart battle | Racing plus weapons |
 | Shell Shockers | Shooter | You are an egg with a gun |
@@ -31,9 +32,9 @@ Browser games got good. Some of them now run full game engines, with real physic
 
 [BombGang](/play/) is BombSquad, the party game millions of people played on phones, PCs and TVs, running in your browser on its real engine. Punch, grab, throw, and drop bombs on your friends across 13 modes like Death Match, Capture the Flag, Hockey and Meteor Shower.
 
-Click Play, then Create Room. You get a six letter code and an invite link. Up to 8 friends join from their own browsers. If you are early, bots keep you busy until the squad arrives.
+Click Play, then Play with Friends, then Create Private Room. You get a six letter code and an invite link. Up to 11 friends join from their own browsers. Waiting alone? Play with Bots keeps you busy until the squad arrives.
 
-**Heads up:** it needs a computer with a keyboard (W A S D to move, Space to jump, P punch, O bomb, I grab). Phones are not supported yet.
+**Controls:** W A S D to move, Space to jump, P punch, O bomb, I grab. On a phone or tablet you get a joystick and buttons on screen.
 
 ### 2. Krunker
 
@@ -98,4 +99,4 @@ Yes. That is how all of these work. One person makes a room and shares a link or
 
 ### Which browser should I use?
 
-Chrome or Edge work best for most browser games, and BombGang is built for them.
+Chrome or Edge work best for most browser games. BombGang also runs on phones and tablets with touch controls.

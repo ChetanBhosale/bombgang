@@ -2,6 +2,7 @@
 title: 2 Player Browser Games on Different Computers (Online, Free)
 description: Free 2 player browser games you can play online on different computers. Send a link to one friend and play head to head, no download needed.
 date: 2026-11-30
+updated: 2026-12-12
 image: /img/blog/2-player-games.jpg
 ---
 The best 2 player browser games on different computers are BombGang, Lichess, TETR.IO, Haxball, Krunker, Bonk.io, Pokémon Showdown, skribbl.io, Board Game Arena and Shell Shockers. Each one lets you send one friend a link or code so you play online from two separate computers, for free, with no download.
@@ -31,7 +32,7 @@ Most "2 player games" sites mean two people on one keyboard. This list is for wh
 
 [BombGang](/play/) is BombSquad in your browser. 1v1 is brutal: every punch, grab and bomb matters. Create a room, set the max players to 2, and send the invite link.
 
-Good 1v1 modes: **Death Match**, **King of the Hill**, **Race** and **Keep Away**. Want warm up first? If you are alone, bots join the room and leave as soon as your friend arrives.
+Good 1v1 modes: **Death Match**, **King of the Hill**, **Race** and **Keep Away**. Want to warm up first? Pick Play with Bots and fight bots on any map.
 
 Controls: W A S D move, Space jump, P punch, O bomb, I grab. Full list in our [controls guide](/blogs/bombsquad-keyboard-controls/).
 
@@ -87,7 +88,7 @@ BombGang, Lichess, TETR.IO, Haxball, Krunker, Bonk.io, Pokémon Showdown, skribb
 
 ### How do I play a 2 player game online with a friend?
 
-Open the game, create a private room, and send your friend the link or code. In BombGang, click Play, Create Room, set max players to 2, then Copy invite link.
+Open the game, create a private room, and send your friend the link or code. In BombGang, click Play, then Play with Friends, then Create Private Room, set max players to 2, then Copy invite link.
 
 ### Are these 2 player games free?
 

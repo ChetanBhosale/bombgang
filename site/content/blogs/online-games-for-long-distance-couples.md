@@ -2,6 +2,7 @@
 title: 10 Online Games for Long Distance Couples (Free, No Download)
 description: Free online games for long distance couples to play together on a call. No download needed, from playful rivalries to chill board games for date night.
 date: 2026-11-30
+updated: 2026-12-12
 image: /img/blog/couples-games.jpg
 ---
 The best free online games for long distance couples are BombGang, Lichess, skribbl.io, TETR.IO, Board Game Arena, Codenames Online, Pokémon Showdown, Haxball, Kosmi and GeoGuessr. They all run in a browser with no download, and you can share a link with your partner and play while you are on a call.
@@ -31,10 +32,10 @@ Distance is hard. Watching the same show every night gets old. A game gives you 
 
 [BombGang](/play/) is BombSquad in your browser. You both open the same room and fight: punch, grab, throw and bomb each other across 13 modes. It is the perfect "I will get you back for that" game.
 
-- **How to start:** one of you clicks Create Room and sends the invite link
+- **How to start:** one of you clicks Play with Friends, then Create Private Room, and sends the invite link
 - **Best modes for two:** Death Match, King of the Hill and Race
-- **Bigger date night:** invite your friends too, rooms hold up to 8
-- **Needs:** a computer with a keyboard and Chrome or Edge
+- **Bigger date night:** invite your friends too, rooms hold up to 12
+- **Needs:** a browser on a computer or phone (Chrome or Edge work best)
 
 ### 2. Lichess
 
@@ -97,4 +98,4 @@ BombGang, the browser version of BombSquad, is great for playful rivalry. You ca
 
 ### Can we play on our phones?
 
-skribbl.io, Lichess, Board Game Arena and Codenames Online work on phones. BombGang and TETR.IO need a computer with a keyboard.
+BombGang, skribbl.io, Lichess, Board Game Arena and Codenames Online work on phones. TETR.IO needs a computer with a keyboard.

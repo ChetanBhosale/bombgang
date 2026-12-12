@@ -2,6 +2,7 @@
 title: BombSquad Public Servers: How to Join a Public Game Online
 description: How to find and join public BombSquad games in your browser with Join Global, and how to open your own room to anyone online.
 date: 2026-11-30
+updated: 2026-12-12
 ---
 To join a public BombSquad game in your browser, open [playbombsquad.com/play](/play/), click **Play**, then **Join Global**. The game puts you in a public room that has space. If no public room is open, it creates one for you so others can join.
 
@@ -11,7 +12,7 @@ Join Global is the quick way to play with strangers online. You do not need a ro
 
 ## How do I make my room public?
 
-1. Click **Play**, then **Create Room**.
+1. Click **Play**, then **Play with Friends**, then **Create Private Room**.
 2. Click **Who can join** until it says **Anyone (public)**.
 3. Pick the mode, game and map, then click **Create Room**.
 
@@ -27,6 +28,6 @@ No. When you create a room, your own browser hosts the match. Keep the tab open 
 
 ## How many players can join a public room?
 
-Up to the limit the host chose, from 2 to 8 players.
+Up to the limit the host chose, up to 12 players.
 
 [Join a public game now](/play/).
