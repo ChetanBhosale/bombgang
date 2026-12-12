@@ -12,6 +12,10 @@ const check = (ok, msg) => { console.log(ok ? 'PASS' : 'FAIL', msg); if (!ok) fa
 async function open(ctxOpts = {}, query = '', name = '') {
   const ctx = await b.newContext({ viewport: { width: 960, height: 540 }, ...ctxOpts })
   if (name) await ctx.addInitScript((n) => localStorage.setItem('bombgang_name', n), name)
+  await ctx.addInitScript(() => {
+    window.__events = []
+    Object.defineProperty(window, 'bgTrack', { configurable: true, get: () => (e) => window.__events.push(e), set: () => {} })
+  })
   const p = await ctx.newPage()
   await p.goto(BASE + query, { timeout: 120000 })
   await p.waitForFunction(() => document.getElementById('loading-overlay').classList.contains('hidden'), null, { timeout: 300000 })
@@ -57,6 +61,9 @@ s = r.RoomSettings(game_type='bascenev1lib.game.deathmatch.DeathMatchGame', publ
 s.fix()
 r.start_room(s)`)
 await waitCode(desk)
+await sleep(6000)
+await desk.mouse.click(480, 270)
+await desk.keyboard.press('p')
 await sleep(20000)
 const botSpaz = await spazCount(desk)
 check(botSpaz > 1, `Play with Bots spawns bots (${botSpaz} fighters)`)
@@ -104,9 +111,9 @@ check(names.length === JOINERS + 1, `all ${JOINERS + 1} players are in the lobby
 const room = await (await fetch(`${API}/rooms/${code}`)).json()
 check(room.max === 12, `the room allows 12 players (${room.max})`)
 const extra = await open({}, '?room=' + code, 'Extra')
-await extra.waitForFunction(() => window._bgJoinResult && window._bgJoinResult !== '', null, { timeout: 60000 }).catch(() => {})
-const res = await extra.evaluate(() => window._bgJoinResult)
-check(res === 'full', `a 13th player is told the room is full (${res})`)
+await extra.waitForFunction(() => window.__events.some((e) => e.startsWith('join_')), null, { timeout: 60000 }).catch(() => {})
+const res = await extra.evaluate(() => window.__events.filter((e) => e.startsWith('join_')).join())
+check(res === 'join_full', `a 13th player is told the room is full (${res})`)
 check((await sessionPlayers(host)).length === JOINERS + 1, 'the 13th player does not get in')
 
 await b.close()
