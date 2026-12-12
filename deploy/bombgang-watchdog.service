@@ -1,0 +1,6 @@
+[Unit]
+Description=Restart BombGang services that are down
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/bin/bombgang-watchdog
