@@ -104,13 +104,16 @@ if sudo test -f $LIVE/fullchain.pem; then
 fi
 
 sudo nginx -t
+# nginx comes back by itself if it ever fails to start.
+sudo mkdir -p /etc/systemd/system/nginx.service.d
+printf '[Unit]\nStartLimitIntervalSec=0\n[Service]\nRestart=on-failure\nRestartSec=10s\n' | sudo tee /etc/systemd/system/nginx.service.d/restart.conf >/dev/null
 sudo systemctl daemon-reload
 sudo systemctl enable --now bombgang-server coturn >/dev/null 2>&1
 # The room server saves its rooms on stop and loads them on start.
 sudo systemctl restart bombgang-server
 # Restarting coturn drops relayed players, so only do it when its config changed.
 if [ "$TURN_CHANGED" = 1 ]; then sudo systemctl restart coturn; fi
-sudo systemctl reload nginx
+sudo systemctl reload-or-restart nginx
 sleep 1
 systemctl is-active bombgang-server coturn nginx
 curl -s 127.0.0.1:9000/api/health; echo
