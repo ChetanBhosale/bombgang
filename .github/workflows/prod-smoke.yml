@@ -1,0 +1,37 @@
+name: Live game check
+
+# Loads the live game in real browsers: phone controls, bots, rooms and lobby.
+on:
+  schedule:
+    - cron: '17 3 * * *'
+  pull_request:
+    paths:
+      - .github/workflows/prod-smoke.yml
+      - tools/e2e-mobile-rooms.mjs
+  workflow_dispatch:
+    inputs:
+      joiners:
+        description: Players who join the host (11 fills a 12 player room)
+        default: '3'
+
+jobs:
+  smoke:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: tools
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm ci
+        working-directory: tools
+      - name: Phone controls, bots, rooms and lobby on playbombsquad.com
+        working-directory: tools
+        env:
+          BASE: https://playbombsquad.com/play/index.html
+          API: https://playbombsquad.com/api
+          JOINERS: ${{ inputs.joiners || '3' }}
+          CHROME_ARGS: --use-angle=swiftshader --enable-unsafe-swiftshader --ignore-gpu-blocklist
+        run: node e2e-mobile-rooms.mjs

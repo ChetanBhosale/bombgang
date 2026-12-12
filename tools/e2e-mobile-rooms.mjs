@@ -5,7 +5,8 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
 const BASE = process.env.BASE || 'http://127.0.0.1:8091/index.html'
 const API = process.env.API || 'http://127.0.0.1:9000/api'
 const JOINERS = Number(process.env.JOINERS || 11)
-const b = await chromium.launch({ channel: 'chrome', headless: true, args: ['--use-angle=metal', '--enable-gpu'] })
+const ARGS = process.env.CHROME_ARGS ? process.env.CHROME_ARGS.split(' ') : ['--use-angle=metal', '--enable-gpu']
+const b = await chromium.launch({ channel: 'chrome', headless: true, args: ARGS })
 const fail = []
 const check = (ok, msg) => { console.log(ok ? 'PASS' : 'FAIL', msg); if (!ok) fail.push(msg) }
 
@@ -110,11 +111,13 @@ console.log('lobby', JSON.stringify(names))
 check(names.length === JOINERS + 1, `all ${JOINERS + 1} players are in the lobby without pressing a key (${names.length})`)
 const room = await (await fetch(`${API}/rooms/${code}`)).json()
 check(room.max === 12, `the room allows 12 players (${room.max})`)
+if (JOINERS + 1 === 12) {
 const extra = await open({}, '?room=' + code, 'Extra')
 await extra.waitForFunction(() => window.__events.some((e) => e.startsWith('join_')), null, { timeout: 60000 }).catch(() => {})
 const res = await extra.evaluate(() => window.__events.filter((e) => e.startsWith('join_')).join())
 check(res === 'join_full', `a 13th player is told the room is full (${res})`)
 check((await sessionPlayers(host)).length === JOINERS + 1, 'the 13th player does not get in')
+}
 
 await b.close()
 console.log(fail.length ? `FAILED ${fail.length}` : 'ALL PASSED')
