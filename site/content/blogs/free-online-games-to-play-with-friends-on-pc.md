@@ -2,6 +2,7 @@
 title: Free Online Games to Play With Friends on PC (2026)
 description: The best free online games to play with friends on PC, with and without downloading. Browser games you start in a minute plus free downloads for longer sessions.
 date: 2026-11-30
+updated: 2026-12-12
 image: /img/blog/pc-games.jpg
 ---
 The best free online games to play with friends on PC are BombGang, Krunker, Gartic Phone and Smash Karts if you want to play in a browser right now, and Brawlhalla, Fall Guys, Rocket League and Stumble Guys if your group is fine with a download. All of them are free to play.
@@ -14,7 +15,7 @@ Two kinds of free PC games are worth knowing. Browser games start in a minute an
 
 | Game | Download? | Type | Players together |
 |---|---|---|---|
-| [BombGang](/play/) | No, browser | Party brawler | 2 to 8 |
+| [BombGang](/play/) | No, browser | Party brawler | Up to 12 |
 | Krunker | No, browser | Shooter | Private lobbies |
 | Gartic Phone | No, browser | Drawing | Big groups |
 | Smash Karts | No, browser | Kart battle | Private rooms |
@@ -29,7 +30,7 @@ Two kinds of free PC games are worth knowing. Browser games start in a minute an
 
 ### 1. BombGang
 
-[BombGang](/play/) is BombSquad running in Chrome or Edge on your PC. No Steam, no installer, no emulator. One friend creates a room, the rest click the invite link. Up to 8 players, 13 modes, bots when you are alone.
+[BombGang](/play/) is BombSquad running in your browser on your PC (Chrome or Edge work best). No Steam, no installer, no emulator. One friend creates a room, the rest click the invite link. Up to 12 players, 13 modes, bots when you are alone.
 
 It runs the real BombSquad engine, so it plays like the game you remember. See [how to play BombSquad on PC without downloading](/blogs/play-bombsquad-on-pc-without-download/).
 

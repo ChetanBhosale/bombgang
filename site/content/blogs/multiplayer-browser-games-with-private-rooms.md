@@ -2,19 +2,20 @@
 title: Multiplayer Browser Games With Private Rooms (Room Codes)
 description: Free multiplayer browser games with private rooms, so only your friends can join. Create a room, share the code, play. No download and no strangers.
 date: 2026-11-30
+updated: 2026-12-12
 image: /img/blog/private-rooms.jpg
 ---
 The best multiplayer browser games with private rooms are BombGang, Krunker, Haxball, Smash Karts, Shell Shockers, skribbl.io, Gartic Phone, TETR.IO, Codenames Online and Poker Now. In each one, you create a room, share a code or link, and only the people you invite can join.
 
 Public lobbies are fun until a random player ruins the round. Private rooms fix that. Here is how each game does it.
 
-![The Create Room screen in BombGang with mode, map and player options](/img/shot-room.jpg)
+![The Create Private Room screen in BombGang with mode, map and player options](/img/shot-room.jpg)
 
 ## Private room games compared
 
 | Game | How you invite | Free? | Phone? |
 |---|---|---|---|
-| [BombGang](/play/) | Six letter code or invite link | Yes | No, needs a keyboard |
+| [BombGang](/play/) | Six letter code or invite link | Yes | Yes, touch controls |
 | Krunker | Private game link | Yes | No |
 | Haxball | Room with a password | Yes | No |
 | Smash Karts | Private room code | Yes | Varies |
@@ -34,7 +35,7 @@ Public lobbies are fun until a random player ruins the round. Private rooms fix 
 - **The mode:** 13 options, like Death Match, Elimination, Capture the Flag, Hockey and Race
 - **Free-for-all or teams**
 - **The map,** or let every map rotate
-- **Max players:** 2 to 8
+- **Max players:** up to 12
 - **Public or private:** private rooms never show up in the public list
 - **Bots:** they fill the room while you wait, and leave when friends join
 
@@ -78,8 +79,8 @@ Private poker tables in the browser with chips that are not real money. The host
 
 ## How to set up a private room in BombGang
 
-1. Open [playbombsquad.com/play](/play/) in Chrome or Edge.
-2. Click **Play**, then **Create Room**.
+1. Open [playbombsquad.com/play](/play/) in your browser.
+2. Click **Play**, then **Play with Friends**, then **Create Private Room**.
 3. Pick the mode, map and max players. Keep **Public** off.
 4. Click **Copy invite link** and paste it in your group chat.
 
@@ -97,7 +98,7 @@ Only if they get your code or link. In BombGang, private rooms are hidden from t
 
 ### How many people can join a private room?
 
-It depends on the game. In BombGang, the host can allow 2 to 8 players per room.
+It depends on the game. In BombGang, the host can allow up to 12 players per room.
 
 ### Do private rooms cost money?
 

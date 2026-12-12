@@ -2,6 +2,7 @@
 title: Cómo jugar BombSquad online con amigos en el navegador
 description: Guía paso a paso para crear una sala de BombSquad en el navegador, enviar el enlace a tus amigos y jugar online gratis, sin descargar nada.
 date: 2026-11-30
+updated: 2026-12-12
 lang: es
 group: friends-guide
 author: Equipo de BombGang
@@ -15,7 +16,7 @@ Un ordenador con teclado y Chrome o Edge actualizado. Tus amigos necesitan lo mi
 ## ¿Cómo creo una sala?
 
 1. Abre [playbombsquad.com/play](/play/) y espera al menú principal.
-2. Haz clic en **Play** y luego en **Create Room**.
+2. Haz clic en **Play**, luego en **Play with Friends** y en **Create Private Room**.
 3. Elige el modo, el juego, el mapa y el número de jugadores (de 2 a 8).
 4. Haz clic en **Create Room** abajo.
 
@@ -23,7 +24,7 @@ Abajo aparece una barra con el código de seis letras de tu sala y el botón **C
 
 ## ¿Cómo invito a mis amigos?
 
-Envíales el enlace de invitación. Al abrirlo, el juego carga y entra en tu sala solo. Si ya tienen el juego abierto, pueden ir a **Play**, luego **Join Room**, escribir el código y pulsar Enter.
+Envíales el enlace de invitación. Al abrirlo, el juego carga y entra en tu sala solo. Si ya tienen el juego abierto, pueden ir a **Play**, luego **Play with Friends** y **Join by Code**, escribir el código y pulsar Enter.
 
 ## Controles
 

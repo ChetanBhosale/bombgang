@@ -2,6 +2,7 @@
 title: 12 BombSquad Tips and Tricks to Beat Your Friends
 description: BombSquad tips and tricks that actually win fights, from running punches and long bomb throws to grabbing players and using power ups.
 date: 2026-11-30
+updated: 2026-12-12
 ---
 The fastest way to get better at BombSquad is to use speed. Running punches hit harder, running throws go further, and a player you grab can be thrown off the map in one move. These 12 tips cover what wins most fights.
 
@@ -39,4 +40,4 @@ The fastest way to get better at BombSquad is to use speed. Running punches hit 
 
 **12. Pick the right mode.** Death Match rewards aggression. Elimination rewards patience, because each life matters. Read [BombSquad game modes explained](/blogs/bombsquad-game-modes-explained/) to choose.
 
-Want to practice? [Start a room](/play/). If you are alone, bots join so you have someone to fight.
+Want to practice? [Start a room](/play/). Pick Play with Bots to practice against bots on any map.

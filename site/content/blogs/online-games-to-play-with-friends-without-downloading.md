@@ -2,6 +2,7 @@
 title: 10 Online Games to Play With Friends Without Downloading (2026)
 description: The best free online games to play with friends without downloading anything. Open a link, share a room code, and start playing in your browser in under a minute.
 date: 2026-11-30
+updated: 2026-12-12
 image: /img/blog/online-games-without-downloading.jpg
 ---
 The best online games to play with friends without downloading are BombGang (free BombSquad in your browser), skribbl.io, Gartic Phone, Codenames Online, Krunker, Haxball, Smash Karts, TETR.IO, Lichess and Board Game Arena. Every one of them runs in a browser tab, is free to start, and lets you invite friends with a link.
@@ -14,7 +15,7 @@ No installer. No 40 GB update. No "wait, my Steam is broken". Just send a link i
 
 | Game | Best for | Free? | Players |
 |---|---|---|---|
-| [BombGang](/play/) | Chaotic bomb fights with your squad | Yes | 2 to 8 per room |
+| [BombGang](/play/) | Chaotic bomb fights with your squad | Yes | Up to 12 per room |
 | skribbl.io | Draw and guess on a call | Yes | Big groups |
 | Gartic Phone | Drawing telephone, pure chaos | Yes | Big groups |
 | Codenames Online | Word game for two teams | Yes | 4 or more works best |
@@ -33,8 +34,8 @@ No installer. No 40 GB update. No "wait, my Steam is broken". Just send a link i
 
 - **Best for:** squads who want loud, fast rounds that end in screaming
 - **Modes:** 13, including Death Match, Capture the Flag, Hockey, King of the Hill and Meteor Shower
-- **Solo:** bots fill the room until your friends show up
-- **Needs:** Chrome or Edge on a computer with a keyboard. The first load downloads about 70 MB, then your browser keeps it.
+- **Solo:** Play with Bots lets you fight bots on any map
+- **Needs:** a browser on a computer, phone or tablet (Chrome or Edge work best). The first load downloads about 70 MB, then your browser keeps it.
 
 New to it? Read [how to play BombSquad online with friends](/blogs/play-bombsquad-online-with-friends/) and the [keyboard controls](/blogs/bombsquad-keyboard-controls/).
 
@@ -109,4 +110,4 @@ Yes. Every game on this list works over the internet. In BombGang, one person cr
 
 ### Do these games work on a phone?
 
-skribbl.io, Gartic Phone, Codenames Online, Lichess and Board Game Arena work on phones. BombGang, Krunker and TETR.IO need a computer with a keyboard.
+skribbl.io, Gartic Phone, Codenames Online, Lichess, Board Game Arena and BombGang work on phones (BombGang with on screen touch controls). Krunker and TETR.IO need a computer with a keyboard.

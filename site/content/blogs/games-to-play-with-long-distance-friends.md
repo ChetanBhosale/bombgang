@@ -2,6 +2,7 @@
 title: Games to Play With Long Distance Friends Online (Free)
 description: Fun free games to play with long distance friends online. Keep your squad together from different cities with browser games you start from one link.
 date: 2026-11-30
+updated: 2026-12-12
 image: /img/blog/long-distance-friends.jpg
 ---
 The best games to play with long distance friends online are BombGang, Gartic Phone, skribbl.io, Codenames Online, Krunker, Smash Karts, Secret Hitler Online, Poker Now, Board Game Arena and Jackbox. They are free (Jackbox needs one paid copy) and run in a browser, so friends in different cities or countries join from one link.
@@ -14,7 +15,7 @@ Everyone moved. Different cities, different time zones, same group chat that is 
 
 | Game | Group size | Why it works across distance |
 |---|---|---|
-| [BombGang](/play/) | 2 to 8 | Short rounds, one invite link, pure chaos |
+| [BombGang](/play/) | Up to 12 | Short rounds, one invite link, pure chaos |
 | Gartic Phone | Big groups | Works on any device |
 | skribbl.io | Big groups | Inside jokes as custom words |
 | Codenames Online | 4 or more | Teams across time zones |
@@ -31,7 +32,7 @@ Everyone moved. Different cities, different time zones, same group chat that is 
 
 [BombGang](/play/) is BombSquad, the party game you probably played on one couch years ago, now in your browser and online. One person creates a room and sends the link. Everyone joins from wherever they live.
 
-It brings back that couch energy: short rounds, big laughs, and someone always blowing themselves up by accident. 13 modes, teams or free-for-all, up to 8 players. Needs a computer with a keyboard.
+It brings back that couch energy: short rounds, big laughs, and someone always blowing themselves up by accident. 13 modes, teams or free-for-all, up to 12 players. Works on a computer or a phone.
 
 ### 2. Gartic Phone
 
@@ -92,4 +93,4 @@ Board Game Arena has turn based games, so everyone can take their turn when they
 
 ### What if a friend only has a phone?
 
-Gartic Phone, skribbl.io, Codenames Online and Jackbox work on phones. BombGang needs a computer with a keyboard.
+BombGang, Gartic Phone, skribbl.io, Codenames Online and Jackbox all work on phones. BombGang gives phone players a joystick and buttons on screen.

@@ -2,7 +2,7 @@
 title: Best BombSquad Alternatives: 10 Games Like BombSquad (2026)
 description: The best BombSquad alternatives and multiplayer games like BombSquad to play with friends, from physics brawlers to free browser games, plus how to play BombSquad itself online free.
 date: 2026-11-30
-updated: 2026-11-30
+updated: 2026-12-12
 image: /img/blog/bombsquad-alternatives.jpg
 ---
 The best BombSquad alternative is BombGang, a free browser version of BombSquad that runs on its real engine, so you play the same game online with friends without installing anything. If you want a different game with the same chaos, try Gang Beasts, Party Animals, Stick Fight: The Game, Duck Game, Bonk.io, Brawlhalla, Ultimate Chicken Horse, Human: Fall Flat or Stumble Guys.
@@ -35,10 +35,10 @@ Prices and player counts change between versions and stores, so check each game'
 [BombGang](/play/) is not a clone. It is BombSquad running on Ballistica, the open source engine behind BombSquad, compiled to run in your browser. Same characters, same bombs, same physics.
 
 - **Free,** no account, no download
-- **Online with friends:** create a room, share the invite link, up to 8 players
+- **Online with friends:** create a room, share the invite link, up to 12 players
 - **13 modes:** Death Match, Elimination, King of the Hill, Capture the Flag, Hockey, Football, Race, Meteor Shower and more
 - **Bots** fill the room when you are alone
-- **Needs** Chrome or Edge on a computer with a keyboard
+- **Plays on** a computer (Chrome or Edge work best) or a phone with touch controls
 
 If you searched "BombSquad alternative" because BombSquad does not run on your device, or you do not want to install it, this is the one.
 
@@ -93,7 +93,7 @@ BombGang, because it is BombSquad itself running free in your browser. For a dif
 
 ### Is there a BombSquad alternative for PC?
 
-Yes. BombGang plays BombSquad in Chrome or Edge on a PC with no download. Gang Beasts, Party Animals and Stick Fight are on PC too.
+Yes. BombGang plays BombSquad in your browser on a PC with no download. Gang Beasts, Party Animals and Stick Fight are on PC too.
 
 ### What multiplayer games are like BombSquad?
 
@@ -101,4 +101,4 @@ Gang Beasts, Party Animals, Stick Fight: The Game, Duck Game, Bonk.io and Brawlh
 
 ### Can I play BombSquad online with friends?
 
-Yes. In BombGang, click Play, then Create Room, and send your friends the invite link. Read the [full guide](/blogs/play-bombsquad-online-with-friends/).
+Yes. In BombGang, click Play, then Play with Friends, then Create Private Room, and send your friends the invite link. Read the [full guide](/blogs/play-bombsquad-online-with-friends/).
