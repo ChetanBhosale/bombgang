@@ -78,8 +78,12 @@ class RoomSettings:
 
     def available_game_types(self) -> list[str]:
         """Game types that work with the chosen Free-for-All or Teams."""
+        from bascenev1lib.bgbots import BOT_GAMES
+
         out = []
         for name in GAME_TYPES:
+            if self.bots and name not in BOT_GAMES:
+                continue
             cls = _game_class(name)
             if cls is not None and cls.supports_session_type(
                 self.sessiontype
@@ -173,7 +177,7 @@ class _AutoJoinPlayer:
         if self._client:
             if bs.get_connection_to_host_info_2() is None:
                 return
-        elif bs.getsession() is None:
+        elif bs.get_foreground_host_session() is None:
             return
 
         device = self._device

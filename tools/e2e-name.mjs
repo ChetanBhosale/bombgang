@@ -42,11 +42,10 @@ _baplus.web_js_run('window.__ingame = ' + json.dumps(json.dumps([sp.getname(full
   await sleep(500)
   return JSON.parse(await host.evaluate(() => window.__ingame))
 }
+// Players enter the lobby on their own; punch confirms the character.
 async function pressJoin(pages) {
   for (const p of pages) {
     await p.mouse.click(480, 270)
-    await p.keyboard.press('Space')
-    await sleep(1500)
     await p.keyboard.press('p')
     await sleep(1500)
   }
