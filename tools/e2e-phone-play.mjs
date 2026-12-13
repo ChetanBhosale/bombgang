@@ -1,5 +1,5 @@
 // Plays a match on an emulated phone with real multi-finger touch input.
-// Needs the built page on BASE and the room server on API.
+// Needs the built page on BASE; locally the room server runs on 127.0.0.1:9000.
 import { chromium, devices } from 'playwright-core'
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
 const BASE = process.env.BASE || 'http://127.0.0.1:8091/index.html'
