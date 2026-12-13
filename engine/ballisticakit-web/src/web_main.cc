@@ -36,7 +36,9 @@
 
 #include "app_adapter_web.h"
 
+// CSS size maps pointer positions; buffer size is what the game draws at.
 static int g_canvas_w = 1, g_canvas_h = 1;
+static int g_buffer_w = 1, g_buffer_h = 1;
 
 // ---- Web Gamepad QR URL storage ----
 static std::string g_gamepad_url;
@@ -69,6 +71,31 @@ static EM_BOOL OnMouseMove(int type, const EmscriptenMouseEvent* e, void*) {
   float x = static_cast<float>(e->targetX) / g_canvas_w;
   float y = 1.0f - static_cast<float>(e->targetY) / g_canvas_h;
   g_base->input->PushMouseMotionEvent({x, y});
+  return EM_TRUE;
+}
+
+// Each finger is its own touch, so the joystick and buttons work together.
+static EM_BOOL OnTouch(int type, const EmscriptenTouchEvent* e, void*) {
+  using namespace ballistica;
+  using namespace ballistica::base;
+  if (!g_base || !g_base->logic || !g_base->logic->event_loop()) return EM_TRUE;
+  TouchEvent::Type t;
+  switch (type) {
+    case EMSCRIPTEN_EVENT_TOUCHSTART: t = TouchEvent::Type::kDown; break;
+    case EMSCRIPTEN_EVENT_TOUCHMOVE: t = TouchEvent::Type::kMoved; break;
+    case EMSCRIPTEN_EVENT_TOUCHEND: t = TouchEvent::Type::kUp; break;
+    default: t = TouchEvent::Type::kCanceled; break;
+  }
+  for (int i = 0; i < e->numTouches; ++i) {
+    const EmscriptenTouchPoint& p = e->touches[i];
+    if (!p.isChanged) continue;
+    TouchEvent te;
+    te.type = t;
+    te.touch = reinterpret_cast<void*>(static_cast<intptr_t>(p.identifier) + 1);
+    te.x = static_cast<float>(p.targetX) / g_canvas_w;
+    te.y = 1.0f - static_cast<float>(p.targetY) / g_canvas_h;
+    g_base->input->PushTouchEvent(te);
+  }
   return EM_TRUE;
 }
 
@@ -525,16 +552,20 @@ static void MainLoopCallback() {
   if (g_has_graphics) {
     double css_w, css_h;
     emscripten_get_element_css_size("#canvas", &css_w, &css_h);
-    int w = static_cast<int>(css_w);
-    int h = static_cast<int>(css_h);
-    if (w > 1 && h > 1 && (!g_screen_set || w != g_canvas_w || h != g_canvas_h)) {
+    int bw, bh;
+    emscripten_get_canvas_element_size("#canvas", &bw, &bh);
+    if (css_w > 1 && css_h > 1) {
+      g_canvas_w = static_cast<int>(css_w);
+      g_canvas_h = static_cast<int>(css_h);
+    }
+    if (bw > 1 && bh > 1 && (!g_screen_set || bw != g_buffer_w || bh != g_buffer_h)) {
       bool first = !g_screen_set;
       g_screen_set = true;
-      g_canvas_w = w;
-      g_canvas_h = h;
-      printf("[web] Screen: %d x %d\n", w, h);
-      g_base->graphics->SetScreenResolution(static_cast<float>(w),
-                                            static_cast<float>(h));
+      g_buffer_w = bw;
+      g_buffer_h = bh;
+      printf("[web] Screen: %d x %d\n", bw, bh);
+      g_base->graphics->SetScreenResolution(static_cast<float>(bw),
+                                            static_cast<float>(bh));
       if (first) g_base->Reset();
     }
   }
@@ -627,6 +658,10 @@ int main(int argc, char* argv[]) {
   emscripten_set_mouseup_callback("#canvas", nullptr, EM_TRUE, OnMouseUp);
   emscripten_set_mousemove_callback("#canvas", nullptr, EM_TRUE, OnMouseMove);
   emscripten_set_wheel_callback("#canvas", nullptr, EM_TRUE, OnWheel);
+  emscripten_set_touchstart_callback("#canvas", nullptr, EM_TRUE, OnTouch);
+  emscripten_set_touchmove_callback("#canvas", nullptr, EM_TRUE, OnTouch);
+  emscripten_set_touchend_callback("#canvas", nullptr, EM_TRUE, OnTouch);
+  emscripten_set_touchcancel_callback("#canvas", nullptr, EM_TRUE, OnTouch);
   emscripten_set_keydown_callback(EMSCRIPTEN_EVENT_TARGET_DOCUMENT, nullptr, EM_TRUE, OnKeyDown);
   emscripten_set_keyup_callback(EMSCRIPTEN_EVENT_TARGET_DOCUMENT, nullptr, EM_TRUE, OnKeyUp);
 

@@ -23,6 +23,7 @@ class PlatformWeb : public Platform {
   auto DoGetDeviceDescription() -> std::string override;
   auto GetOSVersionString() -> std::string override;
   auto IsRunningOnDesktop() -> bool override;
+  auto GetDefaultUIScale() -> UIScale override;
 };
 
 }  // namespace ballistica::core

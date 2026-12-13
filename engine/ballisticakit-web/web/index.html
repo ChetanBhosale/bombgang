@@ -102,6 +102,7 @@
     height: calc(100% - env(safe-area-inset-top) - env(safe-area-inset-bottom));
     margin-left: env(safe-area-inset-left); margin-top: env(safe-area-inset-top);
     background: #000; border: 0; outline: 0;
+    touch-action: none; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none;
   }
 
 </style>
@@ -344,10 +345,11 @@ async function startGame() {
     }
   };
 
-  // The drawing buffer matches the canvas's on-screen size, including after rotation.
+  // The drawing buffer matches the canvas's on-screen pixels (sharp on phones), including after rotation.
   function fitCanvas() {
-    var w = canvasEl.clientWidth || window.innerWidth;
-    var h = canvasEl.clientHeight || window.innerHeight;
+    var dpr = Math.min(window.devicePixelRatio || 1, 2);
+    var w = Math.round((canvasEl.clientWidth || window.innerWidth) * dpr);
+    var h = Math.round((canvasEl.clientHeight || window.innerHeight) * dpr);
     if (canvasEl.width !== w) canvasEl.width = w;
     if (canvasEl.height !== h) canvasEl.height = h;
   }
