@@ -66,8 +66,11 @@
     border: 0; background: none; color: #fff; opacity: 0.7; cursor: pointer;
     font: inherit; text-decoration: underline;
   }
-  @media (max-width: 600px) {
-    #room-bar { gap: 7px; padding: 6px 8px; font-size: 12px; }
+  /* The game's own menu button sits top right during a match. */
+  #room-bar:not(.hidden) ~ #screen-controls { display: none; }
+  @media (max-width: 600px), (max-height: 500px) {
+    #room-bar { gap: 7px; padding: 4px 6px 4px 10px; font-size: 12px; flex-wrap: nowrap; }
+    #room-bar b { font-size: 13px; }
     #room-copy { padding: 7px 8px; }
     #room-name { font-size: 11px; }
     #room-code { letter-spacing: 1px !important; }
