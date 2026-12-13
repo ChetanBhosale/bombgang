@@ -600,6 +600,15 @@ class FriendsWindow(_BGWindow):
         )
         bui.containerwidget(edit=self._root_widget, selected_child=create)
 
+    @override
+    def get_main_window_state(self) -> bui.MainWindowState:
+        cls = type(self)
+        return bui.BasicMainWindowState(
+            create_call=lambda transition, origin_widget: cls(
+                transition=transition, origin_widget=origin_widget
+            )
+        )
+
     def _create(self) -> None:
         if self.main_window_has_control():
             self.main_window_replace(lambda: CreateRoomWindow(settings=RoomSettings()))
@@ -713,9 +722,12 @@ class CreateRoomWindow(_BGWindow):
     @override
     def get_main_window_state(self) -> bui.MainWindowState:
         cls = type(self)
+        settings = self._settings if self._bots_mode else None
         return bui.BasicMainWindowState(
             create_call=lambda transition, origin_widget: cls(
-                transition=transition, origin_widget=origin_widget
+                transition=transition,
+                origin_widget=origin_widget,
+                settings=settings,
             )
         )
 

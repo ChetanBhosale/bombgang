@@ -46,9 +46,13 @@ auto PlatformWeb::GetLegacyPlatformName() -> std::string { return "web"; }
 
 auto PlatformWeb::GetLegacySubplatformName() -> std::string { return ""; }
 
-auto PlatformWeb::IsRunningOnDesktop() -> bool {
-  // Browser could be either; default to true.
-  return true;
+// Phones and tablets get the touch UI with bigger buttons and hit areas.
+auto PlatformWeb::IsRunningOnDesktop() -> bool { return !HasTouchScreen(); }
+
+auto PlatformWeb::GetDefaultUIScale() -> UIScale {
+  if (!HasTouchScreen()) return UIScale::kLarge;
+  int shortest = EM_ASM_INT({ return Math.min(screen.width, screen.height); });
+  return shortest < 600 ? UIScale::kSmall : UIScale::kMedium;
 }
 
 }  // namespace ballistica::core

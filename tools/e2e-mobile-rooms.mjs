@@ -65,6 +65,21 @@ check(!(await pyval(desk, `__import__('bascenev1').getinputdevice('TouchScreen',
 check(await desk.isVisible('#fullscreen-toggle'), 'Fullscreen button shows on desktop')
 await phone.context().close()
 
+// Real clicks through Play, Play with Friends, then each option.
+const mainWin = () => pyval(desk, `type(__import__('bauiv1').app.ui_v1.get_main_window()).__name__`)
+const back = () => py(desk, `__import__('bauiv1').app.ui_v1.get_main_window().main_window_back()`)
+await desk.mouse.click(480, 352); await sleep(2500)
+await desk.mouse.click(480, 289); await sleep(2500)
+check((await mainWin()) === 'FriendsWindow', 'Play with Friends opens')
+await desk.mouse.click(371, 270); await sleep(2500)
+check((await mainWin()) === 'CreateRoomWindow', 'clicking Create Private Room opens the room settings')
+await back(); await sleep(2500)
+await desk.mouse.click(586, 270); await sleep(2500)
+check((await mainWin()) === 'JoinRoomWindow', 'clicking Join by Code opens the code screen')
+await back(); await sleep(1500)
+await back(); await sleep(1500)
+await back(); await sleep(2500)
+
 // Play with Bots: bots appear. Friends and Global: never.
 await py(desk, `from bauiv1lib import bgrooms as r
 s = r.RoomSettings(game_type='bascenev1lib.game.deathmatch.DeathMatchGame', public=False, bots=True)

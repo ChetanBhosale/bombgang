@@ -1,6 +1,6 @@
 name: Live game check
 
-# Loads the live game in real browsers: phone controls, bots, rooms and lobby.
+# Loads the live game in real browsers: phone controls and play, bots, rooms and lobby.
 on:
   schedule:
     - cron: '17 3 * * *'
@@ -35,3 +35,10 @@ jobs:
           JOINERS: ${{ inputs.joiners || '3' }}
           CHROME_ARGS: --use-angle=swiftshader --enable-unsafe-swiftshader --ignore-gpu-blocklist
         run: node e2e-mobile-rooms.mjs
+      - name: Play a match on a phone with touch on playbombsquad.com
+        if: always()
+        working-directory: tools
+        env:
+          BASE: https://playbombsquad.com/play/index.html
+          CHROME_ARGS: --use-angle=swiftshader --enable-unsafe-swiftshader --ignore-gpu-blocklist
+        run: node e2e-phone-play.mjs
