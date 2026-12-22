@@ -1,13 +1,9 @@
 name: Live game check
 
-# Loads the live game in real browsers: phone controls, bots, rooms and lobby.
+# Loads the live game in real browsers: phone message, menu clicks, bots, rooms and lobby.
 on:
   schedule:
     - cron: '17 3 * * *'
-  pull_request:
-    paths:
-      - .github/workflows/prod-smoke.yml
-      - tools/e2e-mobile-rooms.mjs
   workflow_dispatch:
     inputs:
       joiners:
@@ -27,7 +23,12 @@ jobs:
           node-version: 22
       - run: npm ci
         working-directory: tools
-      - name: Phone controls, bots, rooms and lobby on playbombsquad.com
+      - name: Phone and tablet message on playbombsquad.com
+        working-directory: tools
+        env:
+          BASE: https://playbombsquad.com/play/index.html
+        run: node e2e-desktop-only.mjs
+      - name: Menu clicks, bots, rooms and lobby on playbombsquad.com
         working-directory: tools
         env:
           BASE: https://playbombsquad.com/play/index.html

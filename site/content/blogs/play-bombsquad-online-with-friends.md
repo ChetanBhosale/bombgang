@@ -9,7 +9,7 @@ You can play BombSquad online with friends straight from your browser on playbom
 
 ## What do I need to play?
 
-You need an up to date browser on a computer, phone or tablet (Chrome or Edge work best). Your friends need the same. The first time you open the game it downloads about 70 MB of game files. After that the browser keeps them, so the next load is faster.
+You need an up to date browser on a laptop or desktop (Chrome or Edge work best). Your friends need the same. The first time you open the game it downloads about 70 MB of game files. After that the browser keeps them, so the next load is faster.
 
 ## How do I create a room?
 
@@ -52,7 +52,7 @@ Up to 12 players, including the host. The host sets the limit in Create Private 
 
 ### Can my friends join from a phone?
 
-Yes. Phones and tablets get a joystick and buttons on screen, and they join the same room as players on a computer.
+Not yet. BombGang only works on laptop and desktop computers, so your friends need to open the invite link on a computer.
 
 ### Do the room codes care about upper or lower case?
 

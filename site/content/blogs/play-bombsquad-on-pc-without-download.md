@@ -19,7 +19,7 @@ Yes. BombSquad has official desktop versions you can download. If you do not wan
 | A keyboard | The game is played with the keyboard |
 | Internet | The first load downloads about 70 MB, then the browser keeps it |
 
-It also works on phones and tablets, with a joystick and buttons on screen.
+It does not work on phones or tablets yet.
 
 ## How do I start?
 
@@ -47,7 +47,7 @@ In the browser, yes. BombGang is free, with no account, no installer and no emul
 
 ### Which browser should I use?
 
-Chrome or Edge work best. The game also runs on phones and tablets.
+Chrome or Edge work best. The game only runs on laptop and desktop computers.
 
 ### How big is the download?
 
@@ -55,4 +55,4 @@ There is no install. The first time you open the game, the browser downloads abo
 
 ### Can I play BombSquad on PC with friends on a phone?
 
-Yes. Phone players get touch controls and join the same room as PC players with the invite link.
+Not in the browser version. Everyone in the room needs a laptop or desktop computer.

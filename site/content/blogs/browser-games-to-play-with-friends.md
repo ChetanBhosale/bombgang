@@ -15,7 +15,7 @@ Browser games got good. Some of them now run full game engines, with real physic
 
 | Game | Type | Why your friends will like it |
 |---|---|---|
-| [BombGang](/play/) | Party brawler | Real BombSquad in a browser, 13 modes, up to 12 players, PC and phone |
+| [BombGang](/play/) | Party brawler | Real BombSquad in a browser, 13 modes, up to 12 players, laptop and desktop only |
 | Krunker | Shooter | Fast, smooth, private lobbies |
 | Smash Karts | Kart battle | Racing plus weapons |
 | Shell Shockers | Shooter | You are an egg with a gun |
@@ -34,7 +34,7 @@ Browser games got good. Some of them now run full game engines, with real physic
 
 Click Play, then Play with Friends, then Create Private Room. You get a six letter code and an invite link. Up to 11 friends join from their own browsers. Waiting alone? Play with Bots keeps you busy until the squad arrives.
 
-**Controls:** W A S D to move, Space to jump, P punch, O bomb, I grab. On a phone or tablet you get a joystick and buttons on screen.
+**Controls:** W A S D to move, Space to jump, P punch, O bomb, I grab. Laptop and desktop only.
 
 ### 2. Krunker
 
@@ -99,4 +99,4 @@ Yes. That is how all of these work. One person makes a room and shares a link or
 
 ### Which browser should I use?
 
-Chrome or Edge work best for most browser games. BombGang also runs on phones and tablets with touch controls.
+Chrome or Edge work best for most browser games. BombGang only runs on laptop and desktop computers.

@@ -14,7 +14,7 @@ Team building does not need to be a trust fall. Ten minutes of a silly game at t
 
 | Game | Type | Players | Free? | Download? | Phone? | Round length |
 |---|---|---|---|---|---|---|
-| [BombGang](/play/) | Action party brawler | Up to 12 per room | Yes | No | Yes, touch controls | 2 to 5 min |
+| [BombGang](/play/) | Action party brawler | Up to 12 per room | Yes | No | No, laptop or desktop | 2 to 5 min |
 | Gartic Phone | Draw and guess chain | Big groups | Yes | No | Yes | 10 to 15 min |
 | skribbl.io | Draw and guess | Big groups | Yes | No | Yes | 10 min |
 | Codenames Online | Word clues in two teams | 4 and up | Yes | No | Yes | 10 to 15 min |
@@ -34,7 +34,7 @@ Why it works for teams:
 - **Fast:** a round takes 2 to 5 minutes, so it fits at the end of a standup.
 - **No skill wall:** the new intern can beat the CTO with one lucky bomb.
 - **Teams mode:** split by department, office or time zone and play 2 Teams.
-- **Any device:** laptops use the keyboard, phones get a joystick and buttons on screen.
+- **Work laptops are enough:** it runs in the browser with a keyboard. Phones and tablets do not work yet.
 - **Host can leave:** if the person who made the room drops off the call, another player becomes host and the match keeps going.
 
 Best for: teams that want something loud and fast rather than another quiz.
@@ -72,7 +72,7 @@ Free private poker tables with fake chips. Good for a relaxed Friday call.
 1. Open [playbombsquad.com/play](/play/) and click **Play**, then **Play with Friends**, then **Create Private Room**.
 2. Pick a mode. **Death Match** for free-for-all chaos, **2 Teams** with **Capture the Flag** or **Hockey** for team play.
 3. Click **Copy invite link** and paste it in the meeting chat.
-4. Everyone clicks the link. Their characters appear in the lobby on their own; press P (or Punch on a phone) to start.
+4. Everyone clicks the link. Their characters appear in the lobby on their own; press P to start.
 
 Nobody needs to share their screen. Everyone plays on their own device while you talk on the call.
 
@@ -103,4 +103,4 @@ No. BombGang, Gartic Phone, skribbl.io and Codenames Online need no account. Pla
 
 ### Can people join from a phone?
 
-Yes. BombGang gives phone players a joystick and buttons on screen, so laptop and phone players can share a room.
+In some games, yes. Gartic Phone, skribbl.io and Codenames Online work on phones. BombGang only works on laptop and desktop computers.

@@ -96,6 +96,22 @@
     border: 0; border-radius: 10px; padding: 12px; cursor: pointer;
     background: #3fae5a; color: #fff; font: inherit; font-weight: 700;
   }
+  #desktop-only {
+    position: fixed; inset: 0; z-index: 300; overflow: auto;
+    display: flex; padding: 24px; background: #1a1a2e; color: #fff; text-align: center;
+    font: 16px/1.5 -apple-system, system-ui, sans-serif;
+  }
+  #desktop-only.hidden { display: none; }
+  #desktop-only > div { margin: auto; width: min(420px, 100%); }
+  #desktop-only img { width: 72px; height: 72px; }
+  #desktop-only h1 { margin: 12px 0 8px; font-size: 24px; line-height: 1.25; }
+  #desktop-only p { color: rgba(255,255,255,.8); }
+  #desktop-only .link { margin-top: 16px; color: #fff; font-weight: 700; overflow-wrap: anywhere; user-select: all; -webkit-user-select: all; }
+  #desktop-only button {
+    margin-top: 16px; min-height: 48px; width: 100%; border: 0; border-radius: 12px; cursor: pointer;
+    background: #3fae5a; color: #fff; font: inherit; font-weight: 700;
+  }
+  #desktop-only a { display: inline-block; margin-top: 8px; padding: 12px; color: rgba(255,255,255,.8); }
   canvas.emscripten {
     display: block;
     width: calc(100% - env(safe-area-inset-left) - env(safe-area-inset-right));
@@ -107,6 +123,52 @@
 </style>
 </head>
 <body>
+
+<div id="desktop-only" class="hidden">
+  <div>
+    <img src="/img/icon.png" alt="">
+    <h1>Play on a laptop or desktop</h1>
+    <p>BombGang doesn't work on phones or tablets yet. Open this link on your computer to play.</p>
+    <p id="desktop-only-link" class="link"></p>
+    <button id="desktop-only-copy" type="button">Copy link</button>
+    <a href="/">Go to the homepage</a>
+  </div>
+</div>
+<script>
+// Phones and tablets get a message instead of the game, and never download the game files.
+(function() {
+  var ua = navigator.userAgent, touch = navigator.maxTouchPoints || 0;
+  var pointer = function(q) { return window.matchMedia('(' + q + ')').matches; };
+  function mobileDevice() {
+    if (/Android|iPhone|iPod|iPad|Mobile|Silk|Kindle/i.test(ua)) return true;
+    // iPads report themselves as Macs, and no Mac has a touch screen.
+    if (/Macintosh/.test(ua)) return touch > 1;
+    if (!touch) return false;
+    // Android tablets asking for desktop sites report themselves as Linux.
+    if (/Linux/.test(ua) && pointer('pointer: coarse')) return true;
+    // Laptops with a touch screen also have a trackpad or mouse.
+    return !pointer('any-pointer: fine');
+  }
+  window._bgDesktopOnly = mobileDevice();
+  if (!window._bgDesktopOnly) return;
+
+  var room = (new URLSearchParams(location.search).get('room') || '').replace(/[^A-Za-z0-9]/g, '').slice(0, 6).toUpperCase();
+  var link = location.origin + location.pathname.replace(/index\.html$/, '') + (room ? '?room=' + room : '');
+  var copy = document.getElementById('desktop-only-copy');
+  document.getElementById('desktop-only-link').textContent = link.replace(/^https?:\/\//, '');
+  document.getElementById('desktop-only').classList.remove('hidden');
+  copy.addEventListener('click', function() {
+    var done = function() {
+      copy.textContent = 'Copied!';
+      window.bgTrack('desktop_only_link_copied', { from_room_link: !!room });
+      setTimeout(function() { copy.textContent = 'Copy link'; }, 1500);
+    };
+    if (navigator.clipboard) navigator.clipboard.writeText(link).then(done, function() { prompt('Game link:', link); });
+    else prompt('Game link:', link);
+  });
+  window.bgTrack('desktop_only_shown', { from_room_link: !!room });
+})();
+</script>
 
 <div id="loading-overlay">
   <img id="bomb-spinner" src="spinner0_preview.png" alt="">
@@ -377,8 +439,12 @@ async function startGame() {
   document.body.appendChild(script);
 }
 
-window.bgTrack('game_load_started', { from_room_link: /[?&]room=/.test(location.search) });
-startGame().catch(function(e) { window.bgTrack('game_load_failed', { error: String(e && e.message || e) }); throw e; });
+if (window._bgDesktopOnly) {
+  clearInterval(_spinnerInterval);
+} else {
+  window.bgTrack('game_load_started', { from_room_link: /[?&]room=/.test(location.search) });
+  startGame().catch(function(e) { window.bgTrack('game_load_failed', { error: String(e && e.message || e) }); throw e; });
+}
 
 // =====================================================
 // BombGang server (room codes + signaling) and ICE config.

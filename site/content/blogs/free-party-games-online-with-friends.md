@@ -35,7 +35,7 @@ A good party game is easy to learn in one round, short enough for "one more", an
 - 13 modes, free-for-all or teams
 - Up to 12 players per room, joined with one invite link
 - Play with Bots when you want to practice alone
-- Free, no download, on a computer or a phone
+- Free, no download, on a laptop or desktop
 
 Learn the [game modes](/blogs/bombsquad-game-modes-explained/) and a few [tips and tricks](/blogs/bombsquad-tips-and-tricks/) to win your first party.
 

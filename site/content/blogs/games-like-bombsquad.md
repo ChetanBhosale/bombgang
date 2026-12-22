@@ -38,7 +38,7 @@ Prices and player counts change between versions and stores, so check each game'
 - **Online with friends:** create a room, share the invite link, up to 12 players
 - **13 modes:** Death Match, Elimination, King of the Hill, Capture the Flag, Hockey, Football, Race, Meteor Shower and more
 - **Bots** fill the room when you are alone
-- **Plays on** a computer (Chrome or Edge work best) or a phone with touch controls
+- **Plays on** a laptop or desktop computer (Chrome or Edge work best)
 
 If you searched "BombSquad alternative" because BombSquad does not run on your device, or you do not want to install it, this is the one.
 

@@ -35,7 +35,7 @@ No installer. No 40 GB update. No "wait, my Steam is broken". Just send a link i
 - **Best for:** squads who want loud, fast rounds that end in screaming
 - **Modes:** 13, including Death Match, Capture the Flag, Hockey, King of the Hill and Meteor Shower
 - **Solo:** Play with Bots lets you fight bots on any map
-- **Needs:** a browser on a computer, phone or tablet (Chrome or Edge work best). The first load downloads about 70 MB, then your browser keeps it.
+- **Needs:** a browser on a laptop or desktop (Chrome or Edge work best). The first load downloads about 70 MB, then your browser keeps it.
 
 New to it? Read [how to play BombSquad online with friends](/blogs/play-bombsquad-online-with-friends/) and the [keyboard controls](/blogs/bombsquad-keyboard-controls/).
 
@@ -110,4 +110,4 @@ Yes. Every game on this list works over the internet. In BombGang, one person cr
 
 ### Do these games work on a phone?
 
-skribbl.io, Gartic Phone, Codenames Online, Lichess, Board Game Arena and BombGang work on phones (BombGang with on screen touch controls). Krunker and TETR.IO need a computer with a keyboard.
+skribbl.io, Gartic Phone, Codenames Online, Lichess and Board Game Arena work on phones. BombGang, Krunker and TETR.IO need a computer with a keyboard.

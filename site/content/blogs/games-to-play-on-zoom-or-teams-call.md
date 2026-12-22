@@ -28,7 +28,7 @@ Screen sharing a game is laggy and only one person gets to play. Browser games w
 [BombGang](/play/) is BombSquad in your browser. Create a private room, paste the invite link in the Zoom or Teams chat, and up to 12 people join. Everyone controls their own character, so there is no lag from screen sharing and nobody just watches.
 
 - **Start:** Play, then Play with Friends, then Create Private Room, then Copy invite link.
-- **Devices:** laptops use the keyboard, phones and tablets get touch controls.
+- **Devices:** laptop or desktop with a keyboard. Phones and tablets do not work yet.
 - **Rounds:** 2 to 5 minutes, 13 modes, free-for-all or 2 teams.
 - **Cost:** free, no account.
 
@@ -57,7 +57,7 @@ The host owns the pack and shares their screen; players join at jackbox.tv on th
 1. Open [playbombsquad.com/play](/play/) and click **Play**, then **Play with Friends**, then **Create Private Room**.
 2. Click **Copy invite link**.
 3. Paste it in the Zoom, Teams, Meet or Slack chat.
-4. Everyone clicks it. Characters appear in the lobby on their own; press P (or Punch on a phone) when ready.
+4. Everyone clicks it. Characters appear in the lobby on their own; press P when ready.
 
 If someone has the game open already, they can click Play with Friends, then Join by Code, and type the six letter code. Upper or lower case both work.
 

@@ -15,7 +15,7 @@ Public lobbies are fun until a random player ruins the round. Private rooms fix 
 
 | Game | How you invite | Free? | Phone? |
 |---|---|---|---|
-| [BombGang](/play/) | Six letter code or invite link | Yes | Yes, touch controls |
+| [BombGang](/play/) | Six letter code or invite link | Yes | No, laptop or desktop |
 | Krunker | Private game link | Yes | No |
 | Haxball | Room with a password | Yes | No |
 | Smash Karts | Private room code | Yes | Varies |

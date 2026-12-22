@@ -24,7 +24,7 @@ BombSquad is made by Eric Froemling. Its engine, Ballistica, is open source unde
 | Made by | An independent developer; BombSquad itself is by Eric Froemling |
 | Official? | No, BombGang is not the official BombSquad app |
 | Price | Free, no account |
-| Devices | Windows, Mac, Linux, Chromebook, and phones and tablets with touch controls |
+| Devices | Windows, Mac, Linux, Chromebook (laptop and desktop only) |
 | Players | Up to 12 per room |
 | Ways to play | Join Global, Play with Friends (private rooms by code or link), Play with Bots |
 | Game modes | 13 |

@@ -28,7 +28,7 @@ When the whole squad shows up, half of the usual games stop working. "Max 4 play
 [BombGang](/play/) fits 12 players in one room, which is rare for an action game. Throw bombs, punch, grab and toss each other off the map in 13 modes. Split into 2 Teams of 6 for Capture the Flag or Hockey, or go free-for-all in Death Match.
 
 - One invite link, no download, no account
-- Laptops and phones in the same room (phones get touch controls)
+- Laptop and desktop only, so everyone needs a computer
 - If the host leaves, another player takes over and the match goes on
 
 ### 2. Gartic Phone
@@ -72,4 +72,4 @@ BombGang, Gartic Phone, skribbl.io and Codenames Online are free and run in the 
 
 ### Can a big group play on phones and computers together?
 
-Yes. In BombGang, laptop players use the keyboard and phone players get a joystick and buttons, all in the same room.
+In some games, yes. Gartic Phone, skribbl.io and Codenames Online work on both. BombGang only works on laptop and desktop computers.

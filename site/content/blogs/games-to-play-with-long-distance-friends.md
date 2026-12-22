@@ -32,7 +32,7 @@ Everyone moved. Different cities, different time zones, same group chat that is 
 
 [BombGang](/play/) is BombSquad, the party game you probably played on one couch years ago, now in your browser and online. One person creates a room and sends the link. Everyone joins from wherever they live.
 
-It brings back that couch energy: short rounds, big laughs, and someone always blowing themselves up by accident. 13 modes, teams or free-for-all, up to 12 players. Works on a computer or a phone.
+It brings back that couch energy: short rounds, big laughs, and someone always blowing themselves up by accident. 13 modes, teams or free-for-all, up to 12 players. Laptop and desktop only.
 
 ### 2. Gartic Phone
 
@@ -93,4 +93,4 @@ Board Game Arena has turn based games, so everyone can take their turn when they
 
 ### What if a friend only has a phone?
 
-BombGang, Gartic Phone, skribbl.io, Codenames Online and Jackbox all work on phones. BombGang gives phone players a joystick and buttons on screen.
+Gartic Phone, skribbl.io, Codenames Online and Jackbox all work on phones. BombGang only works on laptop and desktop computers.

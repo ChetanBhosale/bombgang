@@ -35,7 +35,7 @@ Distance is hard. Watching the same show every night gets old. A game gives you 
 - **How to start:** one of you clicks Play with Friends, then Create Private Room, and sends the invite link
 - **Best modes for two:** Death Match, King of the Hill and Race
 - **Bigger date night:** invite your friends too, rooms hold up to 12
-- **Needs:** a browser on a computer or phone (Chrome or Edge work best)
+- **Needs:** a browser on a laptop or desktop (Chrome or Edge work best)
 
 ### 2. Lichess
 
@@ -98,4 +98,4 @@ BombGang, the browser version of BombSquad, is great for playful rivalry. You ca
 
 ### Can we play on our phones?
 
-BombGang, skribbl.io, Lichess, Board Game Arena and Codenames Online work on phones. TETR.IO needs a computer with a keyboard.
+skribbl.io, Lichess, Board Game Arena and Codenames Online work on phones. BombGang and TETR.IO need a computer with a keyboard.
