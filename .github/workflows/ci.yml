@@ -50,6 +50,21 @@ jobs:
       - run: node e2e-desktop-only.mjs
         working-directory: tools
 
+  room-network:
+    name: Create, join and handover between browsers
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm ci
+        working-directory: server
+      - run: npm ci
+        working-directory: tools
+      - run: node e2e-room-network.mjs
+        working-directory: tools
+
   web:
     name: Build web client
     runs-on: ubuntu-24.04
@@ -115,7 +130,7 @@ jobs:
 
   deploy:
     name: Deploy to Oracle VM
-    needs: [server, site, desktop-only, web]
+    needs: [server, site, desktop-only, room-network, web]
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-24.04
     environment: production

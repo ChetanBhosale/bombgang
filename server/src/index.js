@@ -12,6 +12,8 @@ import { Metrics } from './metrics.js'
 const PORT = Number(process.env.PORT || 9000)
 const HOST = process.env.HOST || '127.0.0.1'
 const CREATE_LIMIT_PER_MIN = 20
+// A whole room on one shared connection asks for a new host at the same time.
+const CLAIM_LIMIT_PER_MIN = 240
 const TURN_SECRET = process.env.TURN_SECRET
 const TURN_URLS = (process.env.TURN_URLS || '').split(',').filter(Boolean)
 const STATE_FILE = process.env.STATE_DIRECTORY ? path.join(process.env.STATE_DIRECTORY, 'rooms.json') : ''
@@ -19,7 +21,7 @@ const STATE_FILE = process.env.STATE_DIRECTORY ? path.join(process.env.STATE_DIR
 const app = express()
 const server = http.createServer(app)
 const HOST_PEER_PREFIX = 'bombgang-'
-const onlinePeers = new Set()
+const onlinePeers = new Map()
 const metrics = new Metrics()
 const STARTED = Date.now()
 const rooms = new Rooms({
@@ -32,6 +34,7 @@ const rooms = new Rooms({
 const ageSec = (room) => Math.round((Date.now() - room.createdAt) / 1000)
 const CLIENT_EVENTS = new Set(['join_ok', 'join_not_found', 'join_full', 'join_network', 'join_timeout', 'join_failed', 'create_failed', 'host_disconnected', 'host_migrated', 'host_migrate_failed', 'error'])
 const createsByIp = new Map()
+const claimsByIp = new Map()
 
 app.set('trust proxy', 'loopback')
 app.use(express.json({ limit: '2kb' }))
@@ -54,14 +57,16 @@ app.use((req, res, next) => {
   next()
 })
 
-function allowCreate(ip) {
+function underLimit(hitsByIp, limit, ip) {
   const now = Date.now()
-  const hits = (createsByIp.get(ip) || []).filter((t) => now - t < 60_000)
-  if (hits.length >= CREATE_LIMIT_PER_MIN) return false
+  const hits = (hitsByIp.get(ip) || []).filter((t) => now - t < 60_000)
+  if (hits.length >= limit) return false
   hits.push(now)
-  createsByIp.set(ip, hits)
+  hitsByIp.set(ip, hits)
   return true
 }
+const allowCreate = (ip) => underLimit(createsByIp, CREATE_LIMIT_PER_MIN, ip)
+const allowClaim = (ip) => underLimit(claimsByIp, CLAIM_LIMIT_PER_MIN, ip)
 
 app.get('/api/health', (_req, res) => res.json({ ok: true, rooms: rooms.rooms.size }))
 
@@ -80,8 +85,8 @@ app.post('/api/rooms', (req, res) => {
     log.warn('room_create_limited', { ip: req.ip })
     return res.status(429).json({ error: 'too-many' })
   }
-  const { public: isPublic, game, teams, max, settings, hostName } = req.body || {}
-  const room = rooms.create({ isPublic, game, teams, max, settings, hostName })
+  const { public: isPublic, game, teams, max, settings, hostName, hostId } = req.body || {}
+  const room = rooms.create({ isPublic, game, teams, max, settings, hostName, hostId })
   room.createdAt = Date.now()
   metrics.inc('bombgang_rooms_created_total', { public: room.isPublic })
   log.info('room_created', { code: room.code, public: room.isPublic, game: room.game, teams: room.teams, max: room.max, ip: req.ip })
@@ -111,7 +116,7 @@ app.post('/api/rooms/:code/beat', (req, res) => {
   const body = req.body || {}
   let room = rooms.beat(req.params.code, body.players)
   if (!room && rooms.isHostOnline(normalizeCode(req.params.code)) && allowCreate(req.ip)) {
-    room = rooms.restore(req.params.code, { isPublic: body.public, game: body.game, teams: body.teams, max: body.max })
+    room = rooms.restore(req.params.code, { isPublic: body.public, game: body.game, teams: body.teams, max: body.max, hostId: body.hostId })
     if (room) {
       room.createdAt = Date.now()
       rooms.beat(room.code, body.players)
@@ -125,12 +130,14 @@ app.post('/api/rooms/:code/beat', (req, res) => {
 
 // A player lost the host and asks to take over the room.
 app.post('/api/rooms/:code/claim', (req, res) => {
-  if (!allowCreate(req.ip)) return res.status(429).json({ error: 'too-many' })
-  const { id, name } = req.body || {}
-  const result = rooms.claim(req.params.code, { id, name })
+  if (!allowClaim(req.ip)) return res.status(429).json({ error: 'too-many' })
+  const { id, name, term } = req.body || {}
+  const result = rooms.claim(req.params.code, { id, name, term })
   if (result.error === 'bad-request') return res.status(400).json({ error: result.error })
   if (result.error === 'not-found') return res.status(404).json({ error: result.error })
   if (result.error === 'host-online') return res.status(409).json({ error: result.error })
+  // The old host can still hold the signaling address; free it for the new one.
+  if (result.replaced) onlinePeers.get(HOST_PEER_PREFIX + result.room.code)?.getSocket()?.terminate()
   if (result.host) {
     metrics.inc('bombgang_host_handovers_total')
     log.info('room_handover', { code: result.room.code, ip: req.ip })
@@ -164,7 +171,7 @@ app.get('/api/metrics', (req, res) => {
 
 app.delete('/api/rooms/:code', (req, res) => {
   const room = rooms.get(req.params.code)
-  if (rooms.close(req.params.code)) {
+  if (rooms.close(req.params.code, req.query.host)) {
     metrics.inc('bombgang_rooms_closed_total', { reason: 'host_left' })
     log.info('room_closed', { code: room?.code, players: room?.players, ageSec: room ? ageSec(room) : null })
   }
@@ -173,7 +180,7 @@ app.delete('/api/rooms/:code', (req, res) => {
 
 const peerServer = ExpressPeerServer(server, { path: '/', proxied: true })
 peerServer.on('connection', (client) => {
-  onlinePeers.add(client.getId())
+  onlinePeers.set(client.getId(), client)
   if (client.getId().startsWith(HOST_PEER_PREFIX)) log.info('host_online', { code: client.getId().slice(HOST_PEER_PREFIX.length) })
 })
 peerServer.on('disconnect', (client) => {
@@ -184,7 +191,9 @@ app.use('/peerjs', peerServer)
 
 function pruneCreateLimits() {
   const cutoff = Date.now() - 60_000
-  for (const [ip, hits] of createsByIp) if (!hits.some((t) => t > cutoff)) createsByIp.delete(ip)
+  for (const hitsByIp of [createsByIp, claimsByIp]) {
+    for (const [ip, hits] of hitsByIp) if (!hits.some((t) => t > cutoff)) hitsByIp.delete(ip)
+  }
 }
 
 function loadState() {

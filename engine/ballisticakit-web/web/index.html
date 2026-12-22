@@ -753,129 +753,207 @@ if (window._bgDesktopOnly) {
   };
 
   var ROOM_FULL = 'bombgang-room-full-v1';
+  var WELCOME = 'bombgang-welcome-v1';
+  // Names this browser to the host and the server, so a player who reconnects
+  // takes back their own place.
+  var clientId = 'c' + Math.random().toString(36).slice(2, 12);
+  // A joiner whose connection never opens frees their place after this long.
+  var OPENING_MS = 30000;
+
+  // Packets can be lost on this channel, so notices go out a few times.
+  function sendNotice(conn, text) {
+    for (var i = 0; i < 3; i++) {
+      try { if (conn.open) conn.send(text); } catch (e) {}
+    }
+  }
 
   // Host: the host plus joining browsers share the room player limit.
-  window.startP2PHost = function(callback, wantedId, takenTries) {
-    if (hostPeer) { hostPeer.destroy(); hostPeer = null; }
+  // onGiveUp runs when the room could not be opened after all tries.
+  window.startP2PHost = function(callback, wantedId, tries, onGiveUp) {
+    if (hostPeer) { var old = hostPeer; hostPeer = null; old.destroy(); }
     hostConns = {}; openingConns = {}; portByPeer = {};
 
     var id = wantedId || ('bg' + Math.random().toString(36).substr(2, 8));
     console.log('[p2p] Creating host peer:', id);
-    hostPeer = new Peer(id, window._iceConfig);
+    var peer = hostPeer = new Peer(id, window._iceConfig);
+    var opened = false;
 
-    hostPeer.on('open', function(peerId) {
+    peer.on('open', function(peerId) {
       console.log('[p2p] Signaling ready, hosting as', peerId);
+      if (opened || hostPeer !== peer) return;
+      opened = true;
       if (callback) callback(peerId);
     });
-    hostPeer.on('disconnected', function() {
+    peer.on('disconnected', function() {
       console.warn('[p2p] Host lost signaling server');
-      if (hostPeer && !hostPeer.destroyed) hostPeer.reconnect();
+      // destroy() also fires this. Reconnecting then would leave a dead host
+      // holding the room code, so check again once it has finished.
+      setTimeout(function() {
+        if (hostPeer === peer && peer.disconnected && !peer.destroyed) peer.reconnect();
+      }, 500);
     });
 
-    hostPeer.on('connection', function(conn) {
+    peer.on('connection', function(conn) {
+      var player = (conn.metadata && conn.metadata.player) || conn.peer;
+      dropPlayer(player);
       if (Object.keys(hostConns).length + Object.keys(openingConns).length >= (window._bgMaxJoiners || 7)) {
         console.warn('[p2p] Room full, refusing', conn.peer);
-        conn.on('open', function() { conn.send(ROOM_FULL); setTimeout(function() { conn.close(); }, 100); });
+        conn.on('open', function() { sendNotice(conn, ROOM_FULL); setTimeout(function() { conn.close(); }, 500); });
         return;
       }
       openingConns[conn.peer] = conn;
+      conn._bgPlayer = player;
       var port = portByPeer[conn.peer] || (portByPeer[conn.peer] = nextPort++);
       console.log('[p2p] Incoming connection from', conn.peer, 'port', port);
+      var stopOpening = function() {
+        if (openingConns[conn.peer] === conn) delete openingConns[conn.peer];
+      };
+      setTimeout(function() {
+        if (openingConns[conn.peer] !== conn) return;
+        console.warn('[p2p] Joiner never connected', conn.peer);
+        stopOpening();
+        conn.close();
+      }, OPENING_MS);
       conn.on('open', function() {
-        delete openingConns[conn.peer];
+        stopOpening();
+        if (conn._bgDropped) { conn.close(); return; }
         console.log('[p2p] DataChannel open with', conn.peer);
         hostConns[port] = conn;
+        sendNotice(conn, WELCOME);
       });
-      conn.on('data', function(data) { feedPacket(data, port); });
+      conn.on('data', function(data) { if (!conn._bgDropped) feedPacket(data, port); });
       conn.on('close', function() {
-        delete openingConns[conn.peer];
+        stopOpening();
         console.log('[p2p] DataChannel closed', conn.peer);
         if (hostConns[port] === conn) delete hostConns[port];
       });
       conn.on('error', function(err) {
-        delete openingConns[conn.peer];
+        stopOpening();
         console.warn('[p2p] DataChannel error:', err.type || err);
       });
     });
 
-    hostPeer.on('error', function(err) {
+    peer.on('error', function(err) {
       console.warn('[p2p] Host error:', err.type, err.message || '');
-      // Taking over a room: the old host's address frees up once signaling
-      // notices it is gone.
-      if (err.type === 'unavailable-id' && takenTries > 0) {
+      // Either signaling is down for a moment, or this is a handover and the
+      // old host's address has not been freed yet.
+      if (hostPeer !== peer || opened || err.type === 'peer-unavailable') return;
+      if (tries > 0) {
         setTimeout(function() {
-          window.startP2PHost(callback, wantedId, takenTries - 1);
+          if (hostPeer === peer && !opened) window.startP2PHost(callback, wantedId, tries - 1, onGiveUp);
         }, 2000);
+      } else if (onGiveUp) {
+        onGiveUp(err.type);
       }
     });
   };
+
+  // A player who reconnects leaves an old link behind; it must not use up a place.
+  function dropPlayer(player) {
+    [hostConns, openingConns].forEach(function(conns) {
+      Object.keys(conns).forEach(function(key) {
+        var c = conns[key];
+        if (c._bgPlayer !== player) return;
+        c._bgDropped = true;
+        delete conns[key];
+        c.close();
+      });
+    });
+  }
 
   // Tell joined players the host is leaving so they can pick a new one.
   window.sayHostLeft = function() {
     Object.keys(hostConns).forEach(function(port) {
-      var c = hostConns[port];
-      for (var i = 0; i < 3; i++) {
-        try { if (c.open) c.send(HOST_LEFT); } catch (e) {}
-      }
+      sendNotice(hostConns[port], HOST_LEFT);
     });
   };
 
-  // Client: connect to a host by invite code.
-  window.joinP2P = function(code, callback) {
-    if (gameConn) { var old = gameConn; gameConn = null; old.close(); }
+  // Client: one attempt to connect to a host. The callback runs once, with
+  // (true) or (false, reason).
+  var JOIN_ATTEMPT_MS = 15000;
+  var WELCOME_WAIT_MS = 1500;
+  var clientPeer = null;
+  var cancelJoin = null;
 
+  function dropClient() {
+    if (cancelJoin) { cancelJoin(); cancelJoin = null; }
+    if (gameConn) { var old = gameConn; gameConn = null; old.close(); }
+    if (clientPeer) { var p = clientPeer; clientPeer = null; p.destroy(); }
+  }
+
+  window.joinP2P = function(code, callback) {
+    dropClient();
     console.log('[p2p] Creating client peer');
-    var peer = new Peer(window._iceConfig);
+    var peer = clientPeer = new Peer(window._iceConfig);
+    var conn = null, settled = false, welcomeTimer = null;
+    var stop = function() {
+      settled = true;
+      clearTimeout(attemptTimer);
+      clearTimeout(welcomeTimer);
+      if (cancelJoin === stop) cancelJoin = null;
+    };
+    var finish = function(ok, why) {
+      if (settled) return;
+      stop();
+      if (ok) gameConn = conn;
+      else {
+        console.warn('[p2p] Join attempt failed:', why);
+        if (clientPeer === peer) clientPeer = null;
+        peer.destroy();
+      }
+      if (callback) callback(ok, why);
+    };
+    var attemptTimer = setTimeout(function() { finish(false, 'timeout'); }, JOIN_ATTEMPT_MS);
+    cancelJoin = stop;
+
     peer.on('open', function(myId) {
+      if (settled || conn) return;
       console.log('[p2p] Signaling ready as', myId, '→ joining', code);
-      var conn = peer.connect(code, CONNECT_OPTS);
+      conn = peer.connect(code, Object.assign({ metadata: { player: clientId } }, CONNECT_OPTS));
 
       conn.on('open', function() {
         console.log('[p2p] DataChannel open');
-        gameConn = conn;
-        if (callback) callback(true);
+        // A full room answers with ROOM_FULL instead of WELCOME.
+        if (!settled) welcomeTimer = setTimeout(function() { finish(true); }, WELCOME_WAIT_MS);
       });
       conn.on('data', function(data) {
-        if (data === ROOM_FULL) { if (callback) { callback(false, 'full'); callback = null; } return; }
-        if (data === HOST_LEFT) { window.bgHostLost && window.bgHostLost('host_left'); return; }
-        feedPacket(data, HOST_PORT);
+        if (data === WELCOME) { finish(true); return; }
+        if (data === ROOM_FULL) { finish(false, 'full'); return; }
+        if (data === HOST_LEFT) { if (gameConn === conn) window.bgHostLost('host_left'); return; }
+        if (gameConn === conn) feedPacket(data, HOST_PORT);
       });
       conn.on('close', function() {
         console.log('[p2p] DataChannel closed');
+        finish(false, 'closed');
         if (gameConn !== conn) return;
         gameConn = null;
         window.bgHostLost && window.bgHostLost('connection_closed');
       });
       conn.on('error', function(err) {
         console.warn('[p2p] DataChannel error:', err.type || err);
-        if (callback) { callback(false); callback = null; }
+        finish(false, err.type || 'network');
       });
 
       // Log ICE negotiation progress via event listener.
       var iceLogged = {};
       var iceCheck = setInterval(function() {
+        if (clientPeer !== peer) { clearInterval(iceCheck); return; }
         var pc = conn.peerConnection;
         if (!pc) return;
         clearInterval(iceCheck);
-        pc.oniceconnectionstatechange = function() {
+        pc.addEventListener('iceconnectionstatechange', function() {
           var s = pc.iceConnectionState;
           if (!iceLogged[s]) {
             iceLogged[s] = true;
             console.log('[p2p] ICE:', s);
-            if (s === 'failed') {
-              console.warn('[p2p] NAT traversal failed — need TURN server');
-              if (callback) { callback(false); callback = null; }
-            }
+            if (s === 'failed') finish(false, 'ice_failed');
           }
           // A host that crashed shows up as a dropped link long before the
           // data channel times out.
           if ((s === 'disconnected' || s === 'failed') && gameConn === conn) {
             window.bgHostLost && window.bgHostLost('ice_' + s);
           }
-        };
-        pc.onicegatheringstatechange = function() {
-          console.log('[p2p] ICE gathering:', pc.iceGatheringState);
-        };
+        });
         console.log('[p2p] ICE negotiation started');
       }, 100);
     });
@@ -884,7 +962,7 @@ if (window._bgDesktopOnly) {
     });
     peer.on('error', function(err) {
       console.warn('[p2p] Peer error:', err.type, err.message || '');
-      if (callback) { callback(false, err.type); callback = null; }
+      finish(false, err.type);
     });
   };
 
@@ -893,8 +971,8 @@ if (window._bgDesktopOnly) {
   };
 
   window.disconnectP2P = function() {
-    if (gameConn) { var old = gameConn; gameConn = null; old.close(); }
-    if (hostPeer) { hostPeer.destroy(); hostPeer = null; }
+    dropClient();
+    if (hostPeer) { var old = hostPeer; hostPeer = null; old.destroy(); }
     hostConns = {}; openingConns = {}; portByPeer = {};
   };
 
@@ -928,10 +1006,10 @@ if (window._bgDesktopOnly) {
       }).catch(function() {});
     } catch (e) {}
   };
-  function setResult(v) {
+  function setResult(v, detail) {
     handingOver = false;
     window._bgJoinResult = v;
-    if (JOIN_EVENTS[v]) window.bgReport(JOIN_EVENTS[v]);
+    if (JOIN_EVENTS[v]) window.bgReport(JOIN_EVENTS[v], detail);
   }
 
   function showBar() {
@@ -967,7 +1045,7 @@ if (window._bgDesktopOnly) {
 
   window.bgCreateRoom = function(info, takeOverCode) {
     window.bgLeaveRoom();
-    var body = Object.assign({}, info, { hostName: myName() });
+    var body = Object.assign({}, info, { hostName: myName(), hostId: clientId });
     var made = takeOverCode
       ? Promise.resolve({ status: 200, body: { code: takeOverCode, max: info.max } })
       : api('POST', '/rooms', body);
@@ -977,13 +1055,17 @@ if (window._bgDesktopOnly) {
       roomSince = Date.now(); lastPlayers = 1;
       window.bgTrack('room_created', { room_code: room.code, game: info.game, teams: info.teams, max_players: info.max, public: info.public });
       window._bgMaxJoiners = room.max - 1;
-      window.startP2PHost(function() { handingOver = false; showBar(); }, 'bombgang-' + room.code, takeOverCode ? 20 : 0);
+      window.startP2PHost(function() { handingOver = false; showBar(); }, 'bombgang-' + room.code, takeOverCode ? 20 : 5, function(why) {
+        handingOver = false;
+        createFailed(why);
+        window.bgLeaveRoom();
+      });
       if (takeOverCode) window.bgReport('host_migrated', 'new_host');
       beatTimer = setInterval(function() {
         if (!room) return;
         var players = window.p2pPlayerCount() + 1;
         api('POST', '/rooms/' + room.code + '/beat', {
-          players: players, public: info.public, game: info.game, teams: info.teams, max: room.max
+          players: players, public: info.public, game: info.game, teams: info.teams, max: room.max, hostId: clientId
         })
           .catch(function() {});
         if (players !== lastPlayers) {
@@ -993,71 +1075,105 @@ if (window._bgDesktopOnly) {
         showBar();
       }, 5000);
     }).catch(function(e) {
-      console.warn('[rooms] create failed', e);
-      window._bgNotice = 'Could not create the room. Check your internet.';
-      window.bgReport('create_failed', String(e && e.message || e));
+      handingOver = false;
+      createFailed(String(e && e.message || e));
     });
   };
+
+  function createFailed(why) {
+    console.warn('[rooms] create failed', why);
+    window.bgReport('create_failed', why);
+    runPy('import bauiv1 as bui\n' +
+          'bui.screenmessage("Could not open the room for friends. Check your internet and create it again.", color=(1, 0.3, 0.3))');
+  }
 
   window.bgCleanCode = function(code) {
     return String(code || '').replace(/[^A-Za-z0-9]/g, '').toUpperCase();
   };
 
+  // Joins started before the latest leave or join are ignored when they end.
+  var joinRun = 0;
+  // No new attempt starts after this long; the game waits a little longer.
+  var JOIN_TOTAL_MS = 40000;
+
+  function joined(info) {
+    room = { code: info.code, host: false, max: info.max, term: info.term };
+    roomSince = Date.now();
+    showBar();
+    setResult('ok');
+  }
+
   window.bgJoinRoom = function(code, retries) {
     window.bgLeaveRoom();
+    var run = joinRun;
+    var started = Date.now();
     code = window.bgCleanCode(code);
     lastJoinCode = code;
     joinVia = retries ? 'handover' : (lastJoinCode === urlRoomCode ? 'link' : 'code');
-    retries = retries || 0;
+    // How often to look again for a room or host that is not there yet. A host
+    // that lost signaling for a moment is back within seconds.
+    var missing = retries || 0;
+    var away = retries || 3;
+    var failures = 4;
+    var again = function(ms) {
+      if (Date.now() - started + ms > JOIN_TOTAL_MS) return false;
+      setTimeout(function() { if (run === joinRun) attempt(); }, ms);
+      return true;
+    };
     var attempt = function() {
       api('GET', '/rooms/' + encodeURIComponent(code)).then(function(r) {
+        if (run !== joinRun) return;
         if (!r || r.status === 404) {
-          if (retries-- > 0) return setTimeout(attempt, 2000);
+          if (missing-- > 0 && again(2000)) return;
           return setResult('not-found');
         }
-        if (r.body.full) return setResult('full');
+        if (r.body.full && !retries) return setResult('full');
         window.joinP2P('bombgang-' + r.body.code, function(ok, why) {
-          if (ok) {
-            room = { code: r.body.code, host: false, max: r.body.max };
-            roomSince = Date.now();
-            showBar();
-            setResult('ok');
-          } else if (why === 'peer-unavailable' && retries-- > 0) {
-            // The new host is still opening the room.
-            setTimeout(attempt, 2000);
-          } else {
-            setResult(why === 'full' ? 'full' : why === 'peer-unavailable' ? 'not-found' : 'network');
+          if (ok) return joined(r.body);
+          if (why === 'full') return setResult('full');
+          if (why === 'peer-unavailable') {
+            if (away-- > 0 && again(2000)) return;
+            return setResult('not-found', why);
           }
+          if (--failures > 0 && again(1000)) return;
+          setResult(why === 'timeout' ? 'timeout' : 'network', why);
         });
-      }).catch(function() { setResult('network'); });
+      }).catch(function(e) {
+        if (run !== joinRun || (--failures > 0 && again(1000))) return;
+        setResult('network', String(e && e.message || e));
+      });
     };
     attempt();
   };
 
   window.bgJoinGlobal = function() {
     window.bgLeaveRoom();
+    var run = joinRun;
+    var tries = 2;
     joinVia = 'global';
-    api('GET', '/rooms/pick').then(function(r) {
-      if (!r || !r.body) { window.bgTrack('join_global_empty'); return setResult('create'); }
-      window.joinP2P('bombgang-' + r.body.code, function(ok) {
-        if (ok) {
-          room = { code: r.body.code, host: false, max: r.body.max };
-          roomSince = Date.now();
-          showBar();
-          setResult('ok');
-        } else {
+    var attempt = function() {
+      api('GET', '/rooms/pick').then(function(r) {
+        if (run !== joinRun) return;
+        if (!r || !r.body) { window.bgTrack('join_global_empty'); return setResult('create'); }
+        lastJoinCode = r.body.code;
+        window.joinP2P('bombgang-' + r.body.code, function(ok, why) {
+          if (ok) return joined(r.body);
+          window.bgReport('join_failed', 'global:' + why);
+          if (--tries > 0) return attempt();
           setResult('create');
-        }
-      });
-    }).catch(function() { setResult('network'); });
+        });
+      }).catch(function() { if (run === joinRun) setResult('network'); });
+    };
+    attempt();
   };
 
   window.bgLeaveRoom = function(opts) {
     if (opts && opts.fromMenu && handingOver) return;
+    joinRun++;
     if (room && room.host) window.sayHostLeft();
     if (room) window.bgTrack('room_left', { room_code: room.code, was_host: room.host, minutes_in_room: Math.round((Date.now() - roomSince) / 6000) / 10 });
     if (beatTimer) { clearInterval(beatTimer); beatTimer = null; }
-    if (room && room.host) api('DELETE', '/rooms/' + room.code).catch(function() {});
+    if (room && room.host) api('DELETE', '/rooms/' + room.code + '?host=' + clientId).catch(function() {});
     room = null;
     window.disconnectP2P();
     showBar();
@@ -1066,14 +1182,13 @@ if (window._bgDesktopOnly) {
   window.addEventListener('pagehide', function() {
     if (room && room.host) window.sayHostLeft();
     if (room && room.host && navigator.sendBeacon) {
-      fetch(window.BG_API + '/rooms/' + room.code, { method: 'DELETE', keepalive: true }).catch(function() {});
+      fetch(window.BG_API + '/rooms/' + room.code + '?host=' + clientId, { method: 'DELETE', keepalive: true }).catch(function() {});
     }
   });
 
   // ---- Host handover: when the host leaves, the first player to ask the
   // server becomes the new host and everyone else rejoins them. ----
   var handingOver = false;
-  var claimId = 'c' + Math.random().toString(36).slice(2, 12);
 
   function runPy(code) {
     try { Module.ccall('web_py_exec', null, ['string'], [code]); } catch (e) { console.warn('[rooms] py failed', e); }
@@ -1087,17 +1202,20 @@ if (window._bgDesktopOnly) {
   window.bgHostLost = function(reason) {
     if (handingOver || !room || room.host) return;
     var code = room.code;
+    var term = room.term;
     var tries = 0;
     handingOver = true;
     console.log('[rooms] host lost:', reason);
     var claim = function() {
-      api('POST', '/rooms/' + code + '/claim', { id: claimId, name: myName() }).then(function(r) {
+      api('POST', '/rooms/' + code + '/claim', { id: clientId, name: myName(), term: term }).then(function(r) {
         if (!r) throw new Error('no response');
         if (r.status === 409) {
           // A host that said goodbye may not have left signaling yet.
           if (reason === 'host_left' && ++tries < 10) return setTimeout(claim, 1000);
           // The host is still there; only our link dropped.
           if (window.p2pHostConnected()) { handingOver = false; return; }
+          // The goodbye can get lost, so look twice more before rejoining.
+          if (++tries < 3) return setTimeout(claim, 700);
           window.bgReport('host_disconnected', reason + ':rejoin');
           return handOver({ action: 'rejoin', code: code });
         }

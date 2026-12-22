@@ -159,7 +159,10 @@ def _with_name(then: Callable[[], None]) -> None:
 
 
 class _AutoJoinPlayer:
-    """Request one lobby player after a room session becomes available."""
+    """Asks for a lobby player until the room gives this device one."""
+
+    RETRY_SECONDS = 2.0
+    MAX_REQUESTS = 15
 
     _active: _AutoJoinPlayer | None = None
 
@@ -171,11 +174,23 @@ class _AutoJoinPlayer:
         _AutoJoinPlayer._active = self
         self._client = client
         self._device = device
+        self._requests = 0
+        self._next_request = 0.0
         self._timer = bui.AppTimer(0.25, self._poll, repeat=True)
+
+    def _stop(self) -> None:
+        self._timer = None
+        if _AutoJoinPlayer._active is self:
+            _AutoJoinPlayer._active = None
 
     def _poll(self) -> None:
         if self._client:
-            if bs.get_connection_to_host_info_2() is None:
+            # Until the host answers, this browser is still in its own menu
+            # session, which turns every player away.
+            if (
+                bs.get_connection_to_host_info_2() is None
+                or bs.get_foreground_host_session() is not None
+            ):
                 return
         elif bs.get_foreground_host_session() is None:
             return
@@ -190,10 +205,18 @@ class _AutoJoinPlayer:
         if device is None:
             return
 
-        self._timer = None
-        _AutoJoinPlayer._active = None
-        if not device.is_attached_to_player():
-            device.request_player()
+        if device.is_attached_to_player():
+            self._stop()
+            return
+        now = bui.apptime()
+        if now < self._next_request:
+            return
+        if self._requests >= self.MAX_REQUESTS:
+            self._stop()
+            return
+        self._requests += 1
+        self._next_request = now + self.RETRY_SECONDS
+        device.request_player()
 
 
 def start_room(settings: RoomSettings) -> None:
@@ -304,7 +327,10 @@ class _JoinPoller:
         self._tries += 1
         result = _js_val('window._bgJoinResult || ""')
         if not result:
-            if self._tries > 160:
+            # The page gives up first and says why; this only covers a page
+            # that never answers.
+            if self._tries > 260:
+                _js('window.bgLeaveRoom(); window.bgReport("join_timeout");')
                 self._finish('timeout')
             return
         self._finish(result)
