@@ -30,7 +30,7 @@ test('lookup ignores case and spaces', () => {
 })
 
 test('pickPublic chooses the fullest public room with space', () => {
-  const rooms = new Rooms()
+  const rooms = new Rooms({ isHostOnline: () => true })
   const priv = rooms.create({ isPublic: false })
   rooms.beat(priv.code, 7)
   const small = rooms.create({ isPublic: true, max: 8 })
@@ -42,8 +42,19 @@ test('pickPublic chooses the fullest public room with space', () => {
   assert.equal(rooms.pickPublic().code, big.code)
 })
 
+test('pickPublic skips rooms whose host is not reachable', () => {
+  const online = new Set()
+  const rooms = new Rooms({ isHostOnline: (code) => online.has(code) })
+  const gone = rooms.create({ isPublic: true })
+  rooms.beat(gone.code, 5)
+  assert.equal(rooms.pickPublic(), null)
+  const here = rooms.create({ isPublic: true })
+  online.add(here.code)
+  assert.equal(rooms.pickPublic().code, here.code)
+})
+
 test('pickPublic returns null when nothing has space', () => {
-  const rooms = new Rooms()
+  const rooms = new Rooms({ isHostOnline: () => true })
   const r = rooms.create({ isPublic: true, max: 2 })
   rooms.beat(r.code, 2)
   assert.equal(rooms.pickPublic(), null)
@@ -67,7 +78,7 @@ test('public rooms never retain bot settings', () => {
 })
 
 test('a public room accepts twelve players and becomes full at twelve', () => {
-  const rooms = new Rooms()
+  const rooms = new Rooms({ isHostOnline: () => true })
   const room = rooms.create({ isPublic: true, max: 12 })
   rooms.beat(room.code, 12)
   assert.equal(rooms.get(room.code).players, 12)
@@ -195,4 +206,34 @@ test('codes match in any case and ignore spaces and dashes', () => {
   for (const typed of [lower, ` ${lower} `, `${lower.slice(0, 3)} ${lower.slice(3)}`, `${r.code.slice(0, 3)}-${r.code.slice(3)}`]) {
     assert.equal(rooms.get(typed)?.code, r.code, typed)
   }
+})
+
+test('a host that was replaced cannot close the room of the new host', () => {
+  const rooms = new Rooms()
+  const r = rooms.create({ hostId: 'alice' })
+  assert.equal(rooms.claim(r.code, { id: 'bob', name: 'Bob' }).replaced, true)
+  assert.equal(rooms.claim(r.code, { id: 'carol', name: 'Carol' }).replaced, undefined)
+  assert.equal(rooms.close(r.code, 'alice'), false)
+  assert.equal(rooms.close(r.code), false)
+  assert.ok(rooms.get(r.code))
+  assert.equal(rooms.close(r.code, 'bob'), true)
+})
+
+test('a room keeps its host id across a restart', () => {
+  const rooms = new Rooms()
+  const r = rooms.create({ hostId: 'alice' })
+  const after = new Rooms()
+  after.load(JSON.parse(JSON.stringify(rooms.snapshot())))
+  assert.equal(after.close(r.code, 'mallory'), false)
+  assert.equal(after.close(r.code, 'alice'), true)
+})
+
+test('a player who lost the newest host can take over during the claim lease', () => {
+  const rooms = new Rooms()
+  const r = rooms.create({})
+  assert.equal(rooms.claim(r.code, { id: 'bob', term: 0 }).host, true)
+  assert.equal(rooms.claim(r.code, { id: 'carol', term: 0 }).host, false, 'carol lost the first host, bob is the new one')
+  assert.equal(rooms.claim(r.code, { id: 'bob', term: 0 }).host, true, 'bob asking again is still the host')
+  assert.equal(rooms.claim(r.code, { id: 'carol', term: 1 }).host, true, 'carol lost bob too')
+  assert.equal(rooms.get(r.code).term, 2)
 })

@@ -10,13 +10,18 @@ const b = await chromium.launch({ channel: 'chrome', headless: true, args: ARGS 
 const fail = []
 const check = (ok, msg) => { console.log(ok ? 'PASS' : 'FAIL', msg); if (!ok) fail.push(msg) }
 
-async function open(ctxOpts = {}, query = '', name = '') {
+async function open(ctxOpts = {}, query = '', name = '', delay = 0) {
   const ctx = await b.newContext({ viewport: { width: 960, height: 540 }, ...ctxOpts })
   if (name) await ctx.addInitScript((n) => localStorage.setItem('bombgang_name', n), name)
   await ctx.addInitScript(() => {
     window.__events = []
     Object.defineProperty(window, 'bgTrack', { configurable: true, get: () => (e) => window.__events.push(e), set: () => {} })
   })
+  // Holds back everything this player sends, like a slow connection.
+  if (delay) await ctx.addInitScript((ms) => {
+    const send = RTCDataChannel.prototype.send
+    RTCDataChannel.prototype.send = function (data) { setTimeout(() => { if (this.readyState === 'open') send.call(this, data) }, ms) }
+  }, delay)
   const p = await ctx.newPage()
   await p.goto(BASE + query, { timeout: 120000 })
   await p.waitForFunction(() => document.getElementById('loading-overlay').classList.contains('hidden'), null, { timeout: 300000 })
@@ -107,7 +112,8 @@ await sleep(8000)
 check((await sessionPlayers(host)).length === 1, 'the host appears in the lobby without pressing a key')
 const joiners = []
 for (let i = 1; i <= JOINERS; i++) {
-  joiners.push(await open({}, '?room=' + code.toLowerCase(), 'Player' + i))
+  // The first joiner is on a slow connection.
+  joiners.push(await open({}, '?room=' + code.toLowerCase(), 'Player' + i, i === 1 ? 400 : 0))
   console.log('joined', i)
 }
 await sleep(20000)

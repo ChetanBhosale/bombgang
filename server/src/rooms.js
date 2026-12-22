@@ -84,28 +84,30 @@ export class Rooms {
   }
 
   // The host left on purpose; keep the room around so a player can take over.
-  close(code) {
+  // A host that was already replaced cannot close the room of the new one.
+  close(code, hostId = '') {
     code = normalizeCode(code)
     const room = this.rooms.get(code)
     if (!room) return false
+    if (room.hostId && room.hostId !== cleanId(hostId)) return false
     this.rooms.delete(code)
     this.closed.set(code, { room, closedAt: this.now() })
     return true
   }
 
   // A player asks to become the host after losing the old one. The first one
-  // wins; the rest are told who the new host is so they can rejoin.
-  claim(code, { id, name } = {}) {
+  // wins; the rest are told who the new host is so they can rejoin. The term
+  // says which host the player lost, since a new one may already be there.
+  claim(code, { id, name, term } = {}) {
     this.sweep()
     code = normalizeCode(code)
-    id = String(id || '').slice(0, 64)
+    id = cleanId(id)
     if (!id) return { error: 'bad-request' }
     const now = this.now()
     let room = this.rooms.get(code)
     if (room) {
-      if (room.claim && now - room.claim.at < CLAIM_LEASE_MS) {
-        return { host: room.claim.id === id, room }
-      }
+      const replaced = Number.isInteger(term) ? term < room.term : now - (room.claim?.at ?? -Infinity) < CLAIM_LEASE_MS
+      if (room.claim && replaced) return { host: room.claim.id === id, room }
       if (this.isHostOnline(code)) return { error: 'host-online', room }
     } else {
       const left = this.closed.get(code)
@@ -116,18 +118,21 @@ export class Rooms {
     }
     room.previousHost = room.hostName
     room.hostName = cleanName(name)
+    room.hostId = id
     room.claim = { id, at: now }
+    room.term++
     room.lastBeat = now
     room.players = 1
-    return { host: true, room }
+    return { host: true, room, replaced: true }
   }
 
-  // Fullest public room that still has space, so players end up together.
+  // Fullest public room that still has space and a reachable host, so players
+  // end up together.
   pickPublic() {
     this.sweep()
     let best = null
     for (const room of this.rooms.values()) {
-      if (!room.isPublic || room.players >= room.max) continue
+      if (!room.isPublic || room.players >= room.max || !this.isHostOnline(room.code)) continue
       if (!best || room.players > best.players) best = room
     }
     return best
@@ -164,6 +169,10 @@ function clampPlayers(players, max, fallback = 1) {
   return Number.isFinite(n) ? Math.min(max, Math.max(1, Math.floor(n))) : fallback
 }
 
+function cleanId(id) {
+  return String(id || '').slice(0, 64)
+}
+
 export function cleanName(name) {
   const n = String(name ?? '').replace(/\s+/g, ' ').trim()
   return NAME_RE.test(n) ? n : ''
@@ -185,13 +194,15 @@ export function cleanSettings(settings) {
   return out
 }
 
-function buildRoom(code, { isPublic = false, game = '', teams = false, max = MAX_PLAYERS, settings, hostName } = {}, lastBeat) {
+function buildRoom(code, { isPublic = false, game = '', teams = false, max = MAX_PLAYERS, settings, hostName, hostId, term } = {}, lastBeat) {
   const clean = cleanSettings(settings)
   if (isPublic) clean.bots = false
   return {
     code,
     settings: clean,
     hostName: cleanName(hostName),
+    hostId: cleanId(hostId),
+    term: Number.isInteger(term) && term > 0 ? term : 0,
     isPublic: Boolean(isPublic),
     game: String(game ?? '').slice(0, 40),
     teams: Boolean(teams),
@@ -206,6 +217,7 @@ export function claimView(result) {
   return {
     host: Boolean(result.host),
     code: room.code,
+    term: room.term,
     max: room.max,
     settings: room.settings,
     hostName: room.hostName,
@@ -214,5 +226,5 @@ export function claimView(result) {
 }
 
 export function publicView(room) {
-  return { code: room.code, game: room.game, teams: room.teams, players: room.players, max: room.max }
+  return { code: room.code, term: room.term, game: room.game, teams: room.teams, players: room.players, max: room.max }
 }
