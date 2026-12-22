@@ -71,10 +71,10 @@ for (const [name, blocked, opts, touch, coarse, fine] of CASES) {
   if (blocked) {
     check(errors.length === 0, `${name}: no page errors ${errors}`)
     const fits = await p.evaluate(() => {
-      const r = document.getElementById('desktop-only-copy').getBoundingClientRect()
+      const r = document.querySelector('#desktop-only a').getBoundingClientRect()
       return r.top >= 0 && r.bottom <= innerHeight && r.left >= 0 && r.right <= innerWidth && document.documentElement.scrollWidth <= innerWidth
     })
-    check(fits, `${name}: the Copy link button fits on the screen`)
+    check(fits, `${name}: the whole message fits on the screen`)
     await p.click('#desktop-only-copy')
     const copied = await p.getByText('Copied!', { exact: true }).waitFor({ timeout: 1400 }).then(() => true, () => false)
     check(copied, `${name}: Copy link says Copied!`)
