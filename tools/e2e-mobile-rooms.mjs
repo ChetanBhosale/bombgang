@@ -1,6 +1,6 @@
-// Mobile controls, play modes, automatic lobby entry and 12 player rooms.
+// Menu clicks, play modes, automatic lobby entry and 12 player rooms.
 // Needs the built page on BASE and the room server on API.
-import { chromium, devices } from 'playwright-core'
+import { chromium } from 'playwright-core'
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
 const BASE = process.env.BASE || 'http://127.0.0.1:8091/index.html'
 const API = process.env.API || 'http://127.0.0.1:9000/api'
@@ -42,28 +42,24 @@ _baplus.web_js_run('window.__spaz = %d' % n)`)
 const waitCode = (p) => p.waitForFunction(() => document.getElementById('room-code').textContent.length === 6, null, { timeout: 60000 }).then(() => p.evaluate(() => document.getElementById('room-code').textContent))
 const leave = (p) => py(p, 'from bauiv1lib import bgrooms as r\nr.leave_room()')
 
-// Mobile: touch device, joystick, fullscreen and home screen buttons.
-const phone = await open({ ...devices['iPhone 13 landscape'] }, '', 'Phone')
-check(await pyval(phone, `__import__('bascenev1').getinputdevice('TouchScreen', '#1', doraise=False) is not None`), 'a phone gets the touch screen controls')
-check((await pyval(phone, `__import__('babase').app.config.resolve('Touch Movement Control Type')`)) === 'joystick', 'touch movement uses the joystick')
-check(await phone.isVisible('#fullscreen-toggle'), 'Fullscreen button shows on a phone')
-check((await phone.locator('#install-toggle').count()) === 0, 'there is no Add to Home Screen button')
-const screenSize = (p) => pyval(p, `[round(v) for v in __import__('babase').get_virtual_screen_size()]`)
-const before = await screenSize(phone)
-await phone.setViewportSize({ width: 390, height: 664 })
-await sleep(2000)
-const portrait = await screenSize(phone)
-await phone.setViewportSize({ width: 844, height: 390 })
-await sleep(2000)
-const landscape = await screenSize(phone)
-check(portrait[0] < portrait[1] && landscape[0] > landscape[1], `the game follows rotation (${before} to ${portrait} to ${landscape})`)
-await phone.click('#fullscreen-toggle')
-await sleep(1000)
-check(await phone.evaluate(() => !!document.fullscreenElement || document.getElementById('install-help').classList.contains('open')), 'Fullscreen goes full screen or explains how')
 const desk = await open({}, '', 'Desk')
 check(!(await pyval(desk, `__import__('bascenev1').getinputdevice('TouchScreen', '#1', doraise=False) is not None`)), 'a desktop without touch gets no touch controls')
 check(await desk.isVisible('#fullscreen-toggle'), 'Fullscreen button shows on desktop')
-await phone.context().close()
+
+// Real clicks through Play, Play with Friends, then each option.
+const mainWin = () => pyval(desk, `type(__import__('bauiv1').app.ui_v1.get_main_window()).__name__`)
+const back = () => py(desk, `__import__('bauiv1').app.ui_v1.get_main_window().main_window_back()`)
+await desk.mouse.click(480, 352); await sleep(2500)
+await desk.mouse.click(480, 289); await sleep(2500)
+check((await mainWin()) === 'FriendsWindow', 'Play with Friends opens')
+await desk.mouse.click(371, 270); await sleep(2500)
+check((await mainWin()) === 'CreateRoomWindow', 'clicking Create Private Room opens the room settings')
+await back(); await sleep(2500)
+await desk.mouse.click(586, 270); await sleep(2500)
+check((await mainWin()) === 'JoinRoomWindow', 'clicking Join by Code opens the code screen')
+await back(); await sleep(1500)
+await back(); await sleep(1500)
+await back(); await sleep(2500)
 
 // Play with Bots: bots appear. Friends and Global: never.
 await py(desk, `from bauiv1lib import bgrooms as r

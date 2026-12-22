@@ -34,7 +34,7 @@ You are already in the voice channel. Someone says "what do we play". Here is th
 
 Why it is perfect for Discord: rounds are short, everyone is on the same screen, and the voice chat becomes half the game. "Who threw that bomb?" "Grab him, GRAB HIM." You get it.
 
-It works on a computer or a phone. Here are the [keyboard controls](/blogs/bombsquad-keyboard-controls/) so nobody asks halfway through the round; phones get a joystick and buttons on screen.
+It works on laptop and desktop computers. Here are the [keyboard controls](/blogs/bombsquad-keyboard-controls/) so nobody asks halfway through the round.
 
 ### 2. Gartic Phone
 
@@ -95,4 +95,4 @@ Gartic Phone and skribbl.io handle big groups well. BombGang holds up to 12 play
 
 ### Can I play with friends on Discord if they are on a phone?
 
-Yes. BombGang works on phones with touch controls, so phone and computer players can share a room. Gartic Phone, skribbl.io, Codenames Online and Jackbox also work on phones.
+Yes, with the right game. Gartic Phone, skribbl.io, Codenames Online and Jackbox work on phones. BombGang only works on laptop and desktop computers.

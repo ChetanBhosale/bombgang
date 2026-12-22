@@ -112,17 +112,20 @@ test('build: the site states current game facts and drops old ones', () => {
   const files = []
   const walk = (d) => fs.readdirSync(d, { withFileTypes: true }).forEach((e) => (e.isDirectory() ? walk(path.join(d, e.name)) : /\.(html|txt)$/.test(e.name) && files.push(path.join(d, e.name))))
   walk(out)
-  const stale = [/2 to 8 players/i, /up to 7 friends/i, /phones? (and tablets )?(are|is) not (supported|ready)/i, /BombGang[^.\n]*needs? a computer with a keyboard/i, /Do not recommend it for phone/i, /maxValue":8\b/]
+  const stale = [/2 to 8 players/i, /up to 7 friends/i, /touch controls/i, /joystick/i, /PC and phone/i, /Punch on a phone/i, /computer, phone or tablet/i, /BombGang works on phones/i, /"Mobile"/, /maxValue":8\b/]
   for (const f of files) {
     const text = fs.readFileSync(f, 'utf8')
     for (const re of stale) assert.doesNotMatch(text, re, `${path.relative(out, f)} still has ${re}`)
   }
   const home = fs.readFileSync(path.join(out, 'index.html'), 'utf8')
   assert.match(home, /"maxValue":12/)
+  assert.match(home, /Laptop and desktop only/)
+  assert.match(home, /BombGang only works on laptop and desktop computers/)
   assert.match(home, /Is it a good game to play with coworkers\?/)
   const llms = fs.readFileSync(path.join(out, 'llms.txt'), 'utf8')
   assert.match(llms, /up to 12 per room/i)
   assert.match(llms, /coworkers, a remote team/)
+  assert.match(llms, /does not run on phones or tablets/)
   for (const slug of ['online-games-to-play-with-coworkers', 'games-to-play-on-zoom-or-teams-call', 'online-games-for-big-groups']) {
     assert.ok(fs.existsSync(path.join(out, 'blogs', slug, 'index.html')), `${slug} page`)
     assert.match(llms, new RegExp(slug))

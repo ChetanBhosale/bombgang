@@ -37,6 +37,19 @@ jobs:
       - run: npm test
         working-directory: site
 
+  desktop-only:
+    name: Phone and tablet message
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm ci
+        working-directory: tools
+      - run: node e2e-desktop-only.mjs
+        working-directory: tools
+
   web:
     name: Build web client
     runs-on: ubuntu-24.04
@@ -102,7 +115,7 @@ jobs:
 
   deploy:
     name: Deploy to Oracle VM
-    needs: [server, site, web]
+    needs: [server, site, desktop-only, web]
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-24.04
     environment: production
