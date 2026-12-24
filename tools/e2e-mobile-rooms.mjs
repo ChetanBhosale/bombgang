@@ -138,13 +138,23 @@ console.log('ROOM', code)
 check((await waitPlayers(host, 1, 60000)).length === 1, 'the host appears in the lobby without pressing a key')
 const joiners = []
 for (let i = 1; i <= JOINERS; i++) {
-  // The first joiner is on a slow connection.
-  joiners.push(await open({}, '?room=' + code.toLowerCase(), 'Player' + i, i === 1 ? 400 : 0))
+  // The first joiner is on a slow connection. The last one has no link and
+  // clicks Join three times.
+  const last = i === JOINERS
+  joiners.push(await open({}, last ? '' : '?room=' + code.toLowerCase(), 'Player' + i, i === 1 ? 400 : 0))
+  if (last) await py(joiners.at(-1), `from bauiv1lib import bgrooms as r\nfor _ in range(3): r.join_room('${code}')`)
   console.log('joined', i)
 }
 const names = await waitPlayers(host, JOINERS + 1, 180000)
 console.log('lobby', JSON.stringify(names))
 check(names.length === JOINERS + 1, `all ${JOINERS + 1} players are in the lobby without pressing a key (${names.length})`)
+// Extra clicks on Join must not end the match once their wait is over.
+const clicker = joiners.at(-1)
+await sleep(90000)
+const after = await sessionPlayers(host)
+check(after.length === JOINERS + 1 && await clicker.evaluate(() => window.p2pHostConnected()), `a player who clicked Join three times is still in the room (${after.length})`)
+const timeouts = await clicker.evaluate(() => window.__events.filter((e) => e === 'join_timeout').length)
+check(timeouts === 0, `an old click never times out (${timeouts})`)
 const room = await (await fetch(`${API}/rooms/${code}`)).json()
 check(room.max === 12, `the room allows 12 players (${room.max})`)
 if (JOINERS + 1 === 12) {

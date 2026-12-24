@@ -64,6 +64,7 @@ jobs:
         working-directory: tools
       - run: node e2e-room-network.mjs
         working-directory: tools
+      - run: python3 tools/test_bgrooms.py
 
   web:
     name: Build web client

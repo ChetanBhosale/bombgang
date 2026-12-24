@@ -225,6 +225,7 @@ def start_room(settings: RoomSettings) -> None:
 
 
 def _start_room(settings: RoomSettings, take_over_code: str = '') -> None:
+    _JoinPoller.stop_active()
     device = bs.get_main_ui_input_device()
     settings.fix()
     if settings.public:
@@ -315,13 +316,25 @@ class _JoinPoller:
     def __init__(
         self, on_fail: Callable[[str], None] | None, global_mode: bool = False
     ) -> None:
+        # An older join that is still waiting would time out later and leave
+        # the room this one gets into.
+        self.stop_active()
         _JoinPoller._active = self
         self._on_fail = on_fail
         self._global = global_mode
         self._device = bs.get_main_ui_input_device()
         self._tries = 0
         _js('window._bgJoinResult = "";')
-        self._timer = bui.AppTimer(0.25, self._poll, repeat=True)
+        self._timer: bui.AppTimer | None = bui.AppTimer(
+            0.25, self._poll, repeat=True
+        )
+
+    @classmethod
+    def stop_active(cls) -> None:
+        """Stop waiting for the current join, if there is one."""
+        if cls._active is not None:
+            cls._active._timer = None
+            cls._active = None
 
     def _poll(self) -> None:
         self._tries += 1
