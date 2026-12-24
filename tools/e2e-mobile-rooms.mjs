@@ -46,13 +46,36 @@ _baplus.web_js_run('window.__spaz = %d' % n)`)
 }
 const waitCode = (p) => p.waitForFunction(() => document.getElementById('room-code').textContent.length === 6, null, { timeout: 60000 }).then(() => p.evaluate(() => document.getElementById('room-code').textContent))
 const leave = (p) => py(p, 'from bauiv1lib import bgrooms as r\nr.leave_room()')
+// Slow machines take a while to load the game, so wait for the players instead of a fixed time.
+async function waitPlayers(host, count, ms) {
+  const end = Date.now() + ms
+  let names = await sessionPlayers(host)
+  while (names.length < count && Date.now() < end) {
+    await sleep(2000)
+    names = await sessionPlayers(host)
+  }
+  return names
+}
+// Join Global on the live site must not meet real players: this page sees no
+// open room, and the server lists the room it creates as private.
+async function keepGlobalPrivate(p) {
+  const asked = []
+  await p.route('**/api/rooms/pick', (route) => route.fulfill({ json: null }))
+  await p.route(/\/api\/rooms(\/[A-Z0-9]+\/beat)?$/, (route) => {
+    const body = route.request().postDataJSON()
+    if (!body) return route.continue()
+    if (!route.request().url().endsWith('/beat')) asked.push(body.public)
+    return route.continue({ postData: JSON.stringify({ ...body, public: false }) })
+  })
+  return asked
+}
 
 const desk = await open({}, '', 'Desk')
 check(!(await pyval(desk, `__import__('bascenev1').getinputdevice('TouchScreen', '#1', doraise=False) is not None`)), 'a desktop without touch gets no touch controls')
 check(await desk.isVisible('#fullscreen-toggle'), 'Fullscreen button shows on desktop')
 
 // Real clicks through Play, Play with Friends, then each option.
-const mainWin = () => pyval(desk, `type(__import__('bauiv1').app.ui_v1.get_main_window()).__name__`)
+const mainWin = (p = desk) => pyval(p, `type(__import__('bauiv1').app.ui_v1.get_main_window()).__name__`)
 const back = () => py(desk, `__import__('bauiv1').app.ui_v1.get_main_window().main_window_back()`)
 await desk.mouse.click(480, 352); await sleep(2500)
 await desk.mouse.click(480, 289); await sleep(2500)
@@ -90,10 +113,14 @@ check((await spazCount(desk)) <= 1, 'a friends room has no bots')
 check((await pyval(desk, `__import__('bauiv1lib.bgrooms').bgrooms.CURRENT_ROOM.bots`)) === false, 'friends room settings have bots off')
 await leave(desk)
 await sleep(5000)
+const pick = await fetch(`${API}/rooms/pick`)
+check(pick.ok, `the server answers a search for a public room (${pick.status})`)
+const askedPublic = await keepGlobalPrivate(desk)
 await py(desk, 'from bauiv1lib import bgrooms as r\nr.join_global()')
 await waitCode(desk)
 await sleep(20000)
 check((await pyval(desk, `[__import__('bauiv1lib.bgrooms').bgrooms.CURRENT_ROOM.public, __import__('bauiv1lib.bgrooms').bgrooms.CURRENT_ROOM.bots]`)).join() === 'true,false', 'Join Global with nobody online opens a public room without bots')
+check(askedPublic.join() === 'true', `Join Global asks the server for one public room (${askedPublic.join()})`)
 check((await spazCount(desk)) <= 1, 'the global room has no bots')
 check(/Waiting for players/.test(await desk.textContent('#room-count')), 'a lone host sees Waiting for players')
 await leave(desk)
@@ -108,18 +135,31 @@ s.fix()
 r.start_room(s)`)
 const code = await waitCode(host)
 console.log('ROOM', code)
-await sleep(8000)
-check((await sessionPlayers(host)).length === 1, 'the host appears in the lobby without pressing a key')
+check((await waitPlayers(host, 1, 60000)).length === 1, 'the host appears in the lobby without pressing a key')
 const joiners = []
 for (let i = 1; i <= JOINERS; i++) {
-  // The first joiner is on a slow connection.
-  joiners.push(await open({}, '?room=' + code.toLowerCase(), 'Player' + i, i === 1 ? 400 : 0))
+  // The first joiner is on a slow connection. The last one has no link and
+  // clicks Join three times.
+  const last = i === JOINERS
+  joiners.push(await open({}, last ? '' : '?room=' + code.toLowerCase(), 'Player' + i, i === 1 ? 400 : 0))
+  if (last) {
+    // The main menu closes any join when it appears, so click after that.
+    for (let n = 0; n < 60 && (await mainWin(joiners.at(-1))) !== 'MainMenuWindow'; n++) await sleep(1000)
+    await sleep(2000)
+    await py(joiners.at(-1), `from bauiv1lib import bgrooms as r\nfor _ in range(3): r.join_room('${code}')`)
+  }
   console.log('joined', i)
 }
-await sleep(20000)
-const names = await sessionPlayers(host)
+const names = await waitPlayers(host, JOINERS + 1, 180000)
 console.log('lobby', JSON.stringify(names))
 check(names.length === JOINERS + 1, `all ${JOINERS + 1} players are in the lobby without pressing a key (${names.length})`)
+// Extra clicks on Join must not end the match once their wait is over.
+const clicker = joiners.at(-1)
+await sleep(90000)
+const after = await sessionPlayers(host)
+check(after.length === JOINERS + 1 && await clicker.evaluate(() => window.p2pHostConnected()), `a player who clicked Join three times is still in the room (${after.length})`)
+const timeouts = await clicker.evaluate(() => window.__events.filter((e) => e === 'join_timeout').length)
+check(timeouts === 0, `an old click never times out (${timeouts})`)
 const room = await (await fetch(`${API}/rooms/${code}`)).json()
 check(room.max === 12, `the room allows 12 players (${room.max})`)
 if (JOINERS + 1 === 12) {
