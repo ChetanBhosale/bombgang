@@ -75,7 +75,7 @@ check(!(await pyval(desk, `__import__('bascenev1').getinputdevice('TouchScreen',
 check(await desk.isVisible('#fullscreen-toggle'), 'Fullscreen button shows on desktop')
 
 // Real clicks through Play, Play with Friends, then each option.
-const mainWin = () => pyval(desk, `type(__import__('bauiv1').app.ui_v1.get_main_window()).__name__`)
+const mainWin = (p = desk) => pyval(p, `type(__import__('bauiv1').app.ui_v1.get_main_window()).__name__`)
 const back = () => py(desk, `__import__('bauiv1').app.ui_v1.get_main_window().main_window_back()`)
 await desk.mouse.click(480, 352); await sleep(2500)
 await desk.mouse.click(480, 289); await sleep(2500)
@@ -142,7 +142,12 @@ for (let i = 1; i <= JOINERS; i++) {
   // clicks Join three times.
   const last = i === JOINERS
   joiners.push(await open({}, last ? '' : '?room=' + code.toLowerCase(), 'Player' + i, i === 1 ? 400 : 0))
-  if (last) await py(joiners.at(-1), `from bauiv1lib import bgrooms as r\nfor _ in range(3): r.join_room('${code}')`)
+  if (last) {
+    // The main menu closes any join when it appears, so click after that.
+    for (let n = 0; n < 60 && (await mainWin(joiners.at(-1))) !== 'MainMenuWindow'; n++) await sleep(1000)
+    await sleep(2000)
+    await py(joiners.at(-1), `from bauiv1lib import bgrooms as r\nfor _ in range(3): r.join_room('${code}')`)
+  }
   console.log('joined', i)
 }
 const names = await waitPlayers(host, JOINERS + 1, 180000)
